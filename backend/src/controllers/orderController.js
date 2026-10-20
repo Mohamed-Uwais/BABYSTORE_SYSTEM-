@@ -1,15 +1,79 @@
 const orderModel = require('../models/orderModel');
 const db = require('../config/db');
 const notifier = require('../utils/orderNotifier');
+const { requestHash } = require('../utils/checkoutRequest');
 
 async function checkout(req, res) {
   try {
-    const result = await orderModel.createOrder(req.body);
+    
+    // Validate required fields before processing
+    const { channel, items, payments, customer_id } = req.body || {};
+    
+    if (!channel) {
+      return res.status(400).json({ success: false, message: 'Missing required field: channel' });
+    }
+    if (!items || !Array.isArray(items)) {
+      return res.status(400).json({ success: false, message: 'Missing required field: items (must be array)' });
+    }
+    if (items.length === 0) {
+      return res.status(400).json({ success: false, message: 'Order must contain at least one item' });
+    }
+    if (!payments || !Array.isArray(payments)) {
+      return res.status(400).json({ success: false, message: 'Missing required field: payments (must be array)' });
+    }
+    if (payments.length === 0) {
+      return res.status(400).json({ success: false, message: 'At least one payment method is required' });
+    }
+    
+    // Validate items structure
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (!item?.variant_id) return res.status(400).json({ success: false, message: `Item ${i}: missing variant_id` });
+      const qty = Number(item.quantity);
+      if (!qty || qty <= 0 || !Number.isFinite(qty)) {
+        return res.status(400).json({ success: false, message: `Item ${i}: quantity must be a positive number (got: ${item.quantity})` });
+      }
+      const price = Number(item.unit_price);
+      if (price === undefined || price === null || !Number.isFinite(price) || price < 0) {
+        return res.status(400).json({ success: false, message: `Item ${i}: unit_price must be a valid number >= 0 (got: ${item.unit_price})` });
+      }
+    }
+    
+    // Validate payments structure
+    for (let i = 0; i < payments.length; i++) {
+      const payment = payments[i];
+      if (!payment?.payment_method) return res.status(400).json({ success: false, message: `Payment ${i}: missing payment_method` });
+      const amount = Number(payment.amount);
+      if (amount === undefined || amount === null || !Number.isFinite(amount) || amount < 0) {
+        return res.status(400).json({ success: false, message: `Payment ${i}: amount must be a non-negative number (got: ${payment.amount})` });
+      }
+    }
+    
+    // Clean payload - remove fields the model doesn't expect
+    const cleanPayload = {
+      channel,
+      customer_id: customer_id || null,
+      cashier_id: req.user.id,
+      items,
+      payments,
+      fulfillment_type: req.body.fulfillment_type || 'pickup',
+      delivery_address: req.body.delivery_address || null,
+      delivery_zone_id: req.body.delivery_zone_id || null,
+      delivery: req.body.delivery || null,
+      discount_total: Number(req.body.discount_total) || 0,
+      delivery_fee: Number(req.body.delivery_fee) || 0,
+      notes: req.body.notes || null,
+      request_key: req.headers['idempotency-key'] ? `pos:${req.user.id}:${req.headers['idempotency-key']}` : null,
+      request_hash: requestHash({ userId: req.user.id, body: req.body })
+    };
+    
+    
+    const result = await orderModel.createOrder(cleanPayload);
     res.status(201).json({ success: true, message: 'Order completed', data: result });
   } catch (error) {
-    console.error(error);
+    console.error('[CHECKOUT_ERROR]', { requestId: req.requestId, code: error.code || error.name });
     // Business-rule errors (stock, credit eligibility, payment mismatch) are safe to show the cashier directly
-    res.status(400).json({ success: false, message: error.message });
+    res.status(error.status || (error.code ? 500 : 400)).json({ success: false, message: error.code ? 'Unable to complete checkout. Please retry using the same cart.' : error.message, requestId: req.requestId });
   }
 }
 
@@ -88,7 +152,7 @@ async function getReturnItems(req, res) {
 
 async function returnExchange(req, res) {
   try {
-    const result = await orderModel.processReturnExchange(req.body, req.user.id);
+    const result = await orderModel.processExchange(req.body, req.user.id);
     res.json({ success: true, data: result });
   } catch (error) {
     console.error(error);

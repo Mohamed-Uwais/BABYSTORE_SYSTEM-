@@ -8,13 +8,23 @@ async function protect(req, res, next) {
   }
 
   const token = authHeader.split(' ')[1];
+  let decoded;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const permissions = await userModel.getPermissions(decoded.id, decoded.role);
-    req.user = { ...decoded, permissions };
-    next();
-  } catch (error) {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
     return res.status(401).json({ success: false, message: 'Invalid or expired token' });
+  }
+  try {
+    const user = await userModel.getUserById(decoded.id);
+    if (!user || !user.is_active) {
+      return res.status(401).json({ success: false, message: 'Account is no longer active' });
+    }
+    const permissions = await userModel.getPermissions(user.id, user.role);
+    req.user = { ...user, permissions };
+    return next();
+  } catch (error) {
+    console.error('[AUTH_SERVICE_ERROR]', { code: error.code || 'UNKNOWN' });
+    return res.status(503).json({ success: false, message: 'Unable to verify your session. Please retry.' });
   }
 }
 

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import client from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import BarcodeScanner from '../components/BarcodeScanner';
+import BarcodeScanner from '../components/LazyBarcodeScanner';
 import Receipt from '../components/Receipt';
 import Quotation from '../components/Quotation';
 import PageWrapper from '../components/PageWrapper';
@@ -61,6 +61,7 @@ export default function Billing() {
 
   const [payments, setPayments] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  const submissionBusy = useRef(false);
   const [error, setError] = useState('');
   const [successOrder, setSuccessOrder] = useState(null);
 
@@ -112,13 +113,6 @@ export default function Billing() {
   const [returnResult, setReturnResult] = useState(null);
 
   useEffect(() => {
-    loadProducts();
-    loadBestSellers();
-    client.get('/delivery/zones').then(r => setZones(r.data.data)).catch(() => {});
-    client.get('/couriers').then(r => setCouriers(r.data.data || [])).catch(() => {});
-  }, []);
-
-  useEffect(() => {
     const qId = searchParams.get('from_quotation');
     if (!qId) return;
     try {
@@ -165,20 +159,31 @@ export default function Billing() {
     }
   }, [customer, fulfillment]);
 
-  async function loadProducts() {
+  const loadProducts = useCallback(async () => {
     setLoadingProducts(true);
     try {
       const res = await client.get('/products');
-      setProducts(res.data.data);
+      setProducts(res.data.data || []);
+    } catch {
+      toast.error('Unable to load products. Please retry.');
     } finally {
       setLoadingProducts(false);
     }
-  }
+  }, [toast]);
 
   async function loadBestSellers() {
-    const res = await client.get('/orders/best-sellers');
-    setBestSellers(res.data.data);
+    try {
+      const res = await client.get('/orders/best-sellers');
+      setBestSellers(res.data.data || []);
+    } catch { setBestSellers([]); }
   }
+
+  useEffect(() => {
+    loadProducts();
+    loadBestSellers();
+    client.get('/delivery/zones').then(r => setZones(r.data.data)).catch(() => {});
+    client.get('/couriers').then(r => setCouriers(r.data.data || [])).catch(() => {});
+  }, [loadProducts]);
 
   const filteredProducts = useMemo(() => {
     let result = products;
@@ -230,6 +235,8 @@ export default function Billing() {
     });
   }
 
+  const addToCartRef = useRef(addToCart);
+  addToCartRef.current = addToCart;
   const handleScan = useCallback((code) => {
     const scanned = String(code).trim();
     const match = productsRef.current.find((p) => p.barcode && String(p.barcode).trim() === scanned);
@@ -242,7 +249,7 @@ export default function Billing() {
       setScanMessage({ type: 'error', text: `${match.name} — out of stock` });
       return;
     }
-    addToCart(match);
+    addToCartRef.current(match);
     setScanMessage({ type: 'success', text: `Added: ${match.name} · ${match.variant_label}` });
   }, []);
 
@@ -323,18 +330,20 @@ export default function Billing() {
     [cart]
   );
   async function processReturn() {
+    if (submissionBusy.current) return;
+    submissionBusy.current = true;
     setError('');
     setReturnProcessing(true);
     try {
       const returnLines = cart.filter(l => l.isReturn);
       const newLines = cart.filter(l => !l.isReturn);
 
-      const returnRes = await client.post('/orders/return-exchange', {
+      const returnPayload = {
         original_order_id: returnOrder.id,
         return_items: returnLines.map(l => ({ order_item_id: l.order_item_id, quantity: l.quantity, reason: 'Customer return' })),
         refund_method: netTotal < 0 ? returnRefundMethod : 'none',
         customer_id: customer?.id || null,
-      });
+      };
 
       if (newLines.length > 0) {
         const exchangeDiscount = promoDiscount + manualDiscount + returnTotal;
@@ -361,11 +370,14 @@ export default function Billing() {
           const courier = getSelectedCourier();
           payload.delivery = { courier_id: courier?.id || null, tracking_number: trackingNumber || null, receiver_name: receiverName || null, receiver_phone: receiverPhone || null, receiver_address: receiverAddress || null };
         }
-        const orderRes = await client.post('/orders/checkout', payload);
-        setSuccessOrder(orderRes.data.data);
-        setReceiptOrderId(orderRes.data.data.orderId);
+        returnPayload.replacement = payload;
       }
 
+      const returnRes = await client.post('/orders/return-exchange', returnPayload);
+      if (returnRes.data.data.replacement) {
+        setSuccessOrder(returnRes.data.data.replacement);
+        setReceiptOrderId(returnRes.data.data.replacement.orderId);
+      }
       const refundAmt = returnRes.data.data.refund_total;
       if (netTotal < 0) {
         toast.success(`Return processed! Refund: Rs. ${Math.abs(netTotal).toFixed(2)} via ${returnRefundMethod === 'store_credit' ? 'credit reduction' : 'cash'}`);
@@ -390,6 +402,7 @@ export default function Billing() {
       setError(err.response?.data?.message ?? 'Return processing failed');
       toast.error('Return processing failed');
     } finally {
+      submissionBusy.current = false;
       setReturnProcessing(false);
     }
   }
@@ -408,18 +421,20 @@ export default function Billing() {
       setAppliedPromos([]); setPromoDiscount(0); setFreeDelivery(false);
       return;
     }
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const r = await client.post('/promotions/calculate', {
           items: cart.map(l => ({ variant_id: l.variant_id, quantity: l.quantity, unit_price: l.unit_price })),
           couponCode: couponApplied || undefined,
-        });
+        }, { signal: controller.signal });
+        if (controller.signal.aborted) return;
         setAppliedPromos(r.data.data.appliedPromotions || []);
         setPromoDiscount(r.data.data.totalDiscount || 0);
         setFreeDelivery(r.data.data.freeDelivery || false);
       } catch { /* ignore */ }
     }, 300);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [cart, couponApplied]);
 
   async function applyCoupon() {
@@ -668,37 +683,74 @@ export default function Billing() {
   }
 
   async function completeSale() {
+    if (submissionBusy.current) return;
     setError('');
-    const paymentsTotal = payments.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
+    
+    // Validate cart
+    if (!cart || cart.length === 0) {
+      toast.error('Cart is empty. Add items to proceed.');
+      return;
+    }
+    
+    // Validate payments
+    if (!payments || payments.length === 0) {
+      toast.error('No payment methods added. Add a payment to proceed.');
+      return;
+    }
+    
+    // Validate each payment has valid amount
+    const validPayments = payments.filter(p => p.method && p.amount);
+    if (validPayments.length === 0) {
+      toast.error('All payment methods must have an amount. Please add payment details.');
+      return;
+    }
+    
+    // Ensure amounts are valid numbers
+    const paymentsWithValidAmounts = validPayments.map(p => ({
+      ...p,
+      amount: parseFloat(p.amount)
+    })).filter(p => Number.isFinite(p.amount) && p.amount > 0);
+    
+    if (paymentsWithValidAmounts.length === 0) {
+      toast.error('All payment amounts must be valid numbers greater than 0.');
+      return;
+    }
+    
+    const paymentsTotal = paymentsWithValidAmounts.reduce((sum, p) => sum + p.amount, 0);
     if (Math.abs(paymentsTotal - grandTotal) > 0.5) {
       toast.error(`Payment total (Rs. ${paymentsTotal.toFixed(2)}) doesn't match order total (Rs. ${grandTotal.toFixed(2)})`);
       return;
     }
+    
+    submissionBusy.current = true;
     setSubmitting(true);
     try {
       const effectiveFulfillment = getEffectiveFulfillmentType();
       const courier = getSelectedCourier();
 
+      // Validate items structure
+      const validItems = cart.filter(l => l.variant_id && l.quantity && l.unit_price !== undefined);
+      if (validItems.length !== cart.length) {
+        throw new Error('Some items have missing or invalid data');
+      }
+
       const payload = {
         channel: 'pos',
         customer_id: customer?.id || null,
         cashier_id: user?.id || null,
-        items: cart.map((l) => ({
+        items: validItems.map((l) => ({
           variant_id: l.variant_id,
-          quantity: l.quantity,
-          unit_price: l.unit_price,
+          quantity: Number(l.quantity),
+          unit_price: Number(l.unit_price),
           discount_amount: 0,
         })),
-        discount_total: promoDiscount + manualDiscount,
-        applied_promotions: appliedPromos,
-        coupon_code: couponApplied || null,
-        payments: payments.map((p) => ({
+        discount_total: Number(promoDiscount + manualDiscount) || 0,
+        payments: paymentsWithValidAmounts.map((p) => ({
           payment_method: p.method,
-          amount: parseFloat(p.amount),
+          amount: p.amount,
         })),
         fulfillment_type: effectiveFulfillment,
-        pricing_mode: wholesaleMode ? 'wholesale' : 'retail',
-        delivery_fee: effectiveDeliveryFee,
+        delivery_fee: Number(effectiveDeliveryFee) || 0,
         delivery_zone_id: selectedZone || null,
         delivery_address: receiverAddress || null,
         notes: deliveryNotes || null,
@@ -744,6 +796,7 @@ export default function Billing() {
       setError(err.response?.data?.message ?? 'Checkout failed');
       toast.error('Checkout failed');
     } finally {
+      submissionBusy.current = false;
       setSubmitting(false);
     }
   }

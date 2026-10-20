@@ -4,10 +4,10 @@ import client from '../api/client';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import PageWrapper from '../components/PageWrapper';
-import BarcodeScanner from '../components/BarcodeScanner';
+import BarcodeScanner from '../components/LazyBarcodeScanner';
 import EmptyState from '../components/EmptyState';
 import { TableSkeleton } from '../components/Skeleton';
-import { fuzzySearchProducts } from '../utils/fuzzySearch';
+import { filterInventoryGroups } from '../utils/inventorySearch.js';
 
 function money(n) {
   return `Rs. ${Number(n || 0).toFixed(2)}`;
@@ -213,8 +213,8 @@ export default function Inventory() {
       ]);
       setProducts(p.data.data);
       setCategories(c.data.data);
-      setBrands(b.data.data);
-    } finally { setLoading(false); }
+      setBrands(b.data.data || []);
+    } catch { setError('Unable to load inventory. Please retry.'); } finally { setLoading(false); }
   }
 
   const grouped = useMemo(() => {
@@ -237,11 +237,7 @@ export default function Inventory() {
   }, [invSearch]);
 
   const filteredGrouped = useMemo(() => {
-    if (!debouncedSearch.trim()) return grouped;
-    const allVariants = grouped.flatMap(p => p.variants.map(v => ({ ...v, name: p.name })));
-    const matched = fuzzySearchProducts(allVariants, debouncedSearch);
-    const matchedProductIds = new Set(matched.map(v => v.product_id));
-    return grouped.filter(p => matchedProductIds.has(p.id));
+    return filterInventoryGroups(grouped, debouncedSearch);
   }, [grouped, debouncedSearch]);
 
   const flatVariants = useMemo(() => {
@@ -973,7 +969,7 @@ function AdjustDrawer({ variant, onClose, onDone, onError }) {
 
 function HistoryDrawer({ variant, onClose }) {
   const [rows, setRows] = useState(null);
-  useEffect(() => { client.get(`/inventory/movements/${variant.variant_id}`).then((res) => setRows(res.data.data)); }, [variant.variant_id]);
+  useEffect(() => { client.get(`/inventory/movements/${variant.variant_id}`).then((res) => setRows(res.data.data || [])).catch(() => setRows([])); }, [variant.variant_id]);
 
   return (
     <Drawer onClose={onClose} title="Stock history">
