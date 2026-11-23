@@ -6,6 +6,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
 import client from '../api/client';
+import CollectionReport from '../components/CollectionReport';
 import PageWrapper, { staggerContainer, fadeUp } from '../components/PageWrapper';
 import { useToast } from '../context/ToastContext';
 
@@ -19,6 +20,7 @@ function shortMoney(n) {
 
 const COLORS = ['#6366f1', '#06b6d4', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
 const TABS = [
+  { key: 'collections', label: 'Collections' },
   { key: 'sales', label: 'Sales' },
   { key: 'profit', label: 'Profit' },
   { key: 'settlements', label: 'Settlements' },
@@ -640,7 +642,7 @@ function SettlementReport() {
     setSettleAmount('');
     setSettleNote('');
     try {
-      const [res,ledger]=await Promise.all([client.get(`/settlements/${code.toLowerCase()}/orders`),client.get(`/settlements/${code.toLowerCase()}/history`)]);
+      const [res,ledger]=await Promise.all([client.get(`/settlements/${code.toLowerCase()}/orders?include_settled=true`),client.get(`/settlements/${code.toLowerCase()}/history`)]);
       setOrders(res.data.data || []);setHistory(ledger.data.data||[]);
     } catch { toast.error('Failed to load orders'); }
   }
@@ -654,7 +656,7 @@ function SettlementReport() {
   }
 
   const visibleOrders=orders.filter(o=>[o.order_number,o.tracking_number].some(v=>String(v||'').toLowerCase().includes(search.trim().toLowerCase())));
-  const selectable=visibleOrders.filter(o=>o.item_value!=null);
+  const selectable=visibleOrders.filter(o=>o.item_value!=null&&o.remaining>0);
   function selectAll() {
     const remove=selectable.every(o=>selectedIds.has(o.delivery_id));
     const next=new Set(selectedIds);
@@ -747,10 +749,10 @@ function SettlementReport() {
               </tr></thead>
               <tbody>
                 {visibleOrders.map(o => (
-                  <tr key={o.delivery_id} onClick={() => o.item_value!=null && toggleOrder(o.delivery_id)}
+                  <tr key={o.delivery_id} onClick={() => o.item_value!=null && o.remaining>0 && toggleOrder(o.delivery_id)}
                     className={`cursor-pointer border-b border-slate-50 transition dark:border-slate-800/50 ${selectedIds.has(o.delivery_id) ? 'bg-brand-50/50 dark:bg-brand-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}>
                     <td className="px-4 py-2">
-                      <input type="checkbox" disabled={o.item_value==null} checked={selectedIds.has(o.delivery_id)} onClick={e=>e.stopPropagation()} onChange={() => toggleOrder(o.delivery_id)}
+                      <input type="checkbox" disabled={o.item_value==null||!o.remaining} checked={selectedIds.has(o.delivery_id)} onClick={e=>e.stopPropagation()} onChange={() => toggleOrder(o.delivery_id)}
                         className="rounded border-slate-300 text-brand-600 focus:ring-brand-500 dark:border-slate-600" />
                     </td>
                     <td><input aria-label={'Allocation '+o.order_number} type="number" min="0" max={o.remaining} step=".01" value={allocations[o.delivery_id]??''}
@@ -985,6 +987,7 @@ export default function Reports() {
   const [tab, setTab] = useState('sales');
 
   const ReportComponent = {
+    collections: CollectionReport,
     sales: SalesReport,
     profit: ProfitReport,
     settlements: SettlementReport,

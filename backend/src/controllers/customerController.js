@@ -37,7 +37,7 @@ async function lookupByPhone(req, res) {
     res.json({ success: true, data: customer });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ success: false, message: 'Failed to look up customer' });
+    res.status(error.status||500).json({ success: false, message: error.status?error.message:'Failed to look up customer' });
   }
 }
 
@@ -50,7 +50,7 @@ async function addCustomer(req, res) {
       return res.status(409).json({ success: false, message: 'A customer with this phone number already exists' });
     }
     console.error(error);
-    res.status(500).json({ success: false, message: 'Failed to create customer' });
+    res.status(error.status||500).json({ success: false, message: error.status?error.message:'Failed to create customer' });
   }
 }
 
@@ -64,7 +64,7 @@ async function updateCustomer(req, res) {
       return res.status(409).json({ success: false, message: 'A customer with this phone number already exists' });
     }
     console.error(error);
-    res.status(500).json({ success: false, message: 'Failed to update customer' });
+    res.status(error.status||500).json({ success: false, message: error.status?error.message:'Failed to update customer' });
   }
 }
 

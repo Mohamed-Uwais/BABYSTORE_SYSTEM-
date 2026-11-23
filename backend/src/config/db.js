@@ -1,3 +1,4 @@
+if(process.env.NODE_ENV==='test')throw Error('Unit tests must mock the database; normal configuration is forbidden in test mode');
 const mysql = require('mysql2/promise');
 require('dotenv').config();
 

@@ -62,6 +62,7 @@ exports.checkout = async (req, res, next) => {
     if (typeof body.items === 'string') body.items = JSON.parse(body.items);
     if (typeof body.payments === 'string') body.payments = JSON.parse(body.payments);
 
+    if(body.phone)body.phone=require('../utils/phone').normalizeMobile(body.phone);
     const { phone, full_name, email, items, payments, fulfillment_type,
             delivery_address, delivery_zone_id, notes,
             payment_method } = body;
@@ -125,8 +126,11 @@ exports.checkout = async (req, res, next) => {
     if (promotion.couponError) return res.status(400).json({ success: false, message: promotion.couponError });
     if (promotion.freeDelivery) calculatedDeliveryFee = 0;
     // Unique phone handling is atomic; simultaneous first orders share a customer.
-    const [customerResult] = await db.query(
-      `INSERT INTO customers (full_name, phone, email, customer_type) VALUES (?, ?, ?, 'walk_in')
+    const [matchingCustomers]=await db.query("SELECT id FROM customers WHERE REPLACE(REPLACE(REPLACE(REPLACE(phone,' ',''),'-',''),'(',''),')','') IN (?)",[require('../utils/phone').mobileAliases(phone)]);
+    if(matchingCustomers.length>1)throw Object.assign(Error('Multiple historical profiles use this number; contact the store for reconciliation'),{status:409});
+    const existingCustomer=matchingCustomers[0];
+    const [customerResult] = existingCustomer ? [{insertId:existingCustomer.id}] : await db.query(
+      `INSERT INTO customers (full_name, phone, email, customer_type) VALUES (?, ?, ?, 'loyalty')
        ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)`,
       [full_name || 'Website Customer', phone.trim(), email || null]
     );

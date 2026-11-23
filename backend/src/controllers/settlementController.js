@@ -9,7 +9,7 @@ exports.getSummaries = async (req, res) => {
 
 exports.getUnsettledOrders = async (req, res) => {
   try {
-    const data = await model.getUnsettledOrders(req.params.courierCode);
+    const data = await model.getUnsettledOrders(req.params.courierCode,req.query.include_settled==='true');
     res.json({ success: true, data });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 };

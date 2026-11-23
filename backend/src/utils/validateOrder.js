@@ -23,6 +23,8 @@ function normalizeOrder(payload) {
   const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unit_price - item.discount_amount, 0);
   if (!Number.isFinite(subtotal + delivery_fee)) invalid('Order value is too large');
   if (discount_total > subtotal + delivery_fee) invalid('Order discount exceeds order value');
-  return { ...payload, items, payments, discount_total, delivery_fee };
+  const delivery=payload.delivery?{...payload.delivery}:payload.delivery;
+  if(delivery?.receiver_phone)delivery.receiver_phone=require('./phone').normalizeMobile(delivery.receiver_phone);
+  return { ...payload, delivery, items, payments, discount_total, delivery_fee };
 }
 module.exports = { normalizeOrder };

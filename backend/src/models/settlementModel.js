@@ -26,7 +26,7 @@ async function getCourierSummaries() {
   }));
 }
 
-async function getUnsettledOrders(courierCode) {
+async function getUnsettledOrders(courierCode,includeSettled=false) {
   const [rows] = await db.query(`
     SELECT o.id AS order_id, o.order_number, o.created_at AS ship_date,
            (SELECT SUM(l.credit_delta) FROM customer_ledger l JOIN customers a ON a.id=l.customer_id
@@ -38,11 +38,15 @@ async function getUnsettledOrders(courierCode) {
     FROM order_deliveries od
     JOIN orders o ON o.id = od.order_id
     JOIN couriers cr ON cr.id = od.courier_id
-    WHERE cr.code = ? AND od.settled = FALSE
+    WHERE cr.code = ?
       AND o.status NOT IN ('cancelled','refunded','partially_refunded')
     ORDER BY o.created_at ASC
   `, [courierCode.toLowerCase()]);
-  return rows.map(r => ({ ...r, item_value: r.item_value==null?null:Number(r.item_value), delivery_fee: Number(r.delivery_fee), settlement_status:Number(r.remitted)>0?'Partially settled':'Unsettled', remaining:Math.max(0,Math.round((Number(r.item_value)-Number(r.remitted))*100)/100) }));
+  return rows.map(r => {
+    const remaining=r.item_value==null?null:Math.max(0,Math.round((Number(r.item_value)-Number(r.remitted))*100)/100);
+    return {...r,item_value:r.item_value==null?null:Number(r.item_value),delivery_fee:Number(r.delivery_fee),remaining,
+      settlement_status:remaining==null?'Reconciliation required':remaining===0?'Settled':Number(r.remitted)>0?'Partially settled':'Unsettled'};
+  }).filter(r=>includeSettled||r.settlement_status!=='Settled');
 }
 
 async function recordSettlement({ courierCode, amount, deliveryIds, notes, userId, method, account, key, allocations, businessDate, sourceReceiptId, preview=false }) {

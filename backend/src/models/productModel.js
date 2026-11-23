@@ -18,7 +18,7 @@ async function getAllProducts() {
       pv.id AS variant_id, pv.sku, pv.barcode, pv.variant_label,
       pv.retail_price, pv.wholesale_price, pv.cost_price, pv.mrp,
       pv.current_stock, pv.image_url, pv.low_stock_threshold,
-      pv.weight_grams
+      pv.weight_grams, pv.warranty_terms
     FROM products p
     LEFT JOIN categories c ON p.category_id = c.id
     LEFT JOIN brands b ON p.brand_id = b.id
@@ -99,6 +99,7 @@ async function createProductWithVariants({ category_id, brand_id, name, slug, de
     const productId = result.insertId;
 
     for (const v of variants) {
+      const warranty=require('../utils/warranty').terms(v.warranty_terms);
       const [vResult] = await connection.query(`
         INSERT INTO product_variants
           (product_id, sku, barcode, variant_label, image_url, cost_price, wholesale_price,
@@ -108,6 +109,7 @@ async function createProductWithVariants({ category_id, brand_id, name, slug, de
           optionalNumber(v.cost_price,'Cost'), v.wholesale_price || 0, Number(v.retail_price), v.mrp || null,
           v.discount_type || 'none', v.discount_value || 0,
           v.current_stock || 0, v.low_stock_threshold || null]);
+      if(warranty)await connection.query('UPDATE product_variants SET warranty_terms=? WHERE id=?',[JSON.stringify(warranty),vResult.insertId]);
 
       // Opening stock is a real stock event - keep the audit trail complete from day one
       if (v.current_stock > 0) {
@@ -148,8 +150,9 @@ async function updateProduct(id, { category_id, brand_id, name, description, low
 
 async function updateVariant(variantId, {
   sku, barcode, variant_label, image_url, cost_price, wholesale_price,
-  retail_price, mrp, discount_type, discount_value, low_stock_threshold, is_active, weight_grams,
+  retail_price, mrp, discount_type, discount_value, low_stock_threshold, is_active, weight_grams, warranty_terms,
 }) {
+  const warranty=warranty_terms===undefined?undefined:require('../utils/warranty').terms(warranty_terms);
   validateVariant({sku,retail_price,cost_price,wholesale_price,mrp,discount_type,discount_value,low_stock_threshold,weight_grams});
   await db.query(`
     UPDATE product_variants
@@ -161,6 +164,7 @@ async function updateVariant(variantId, {
       cost_price===undefined, optionalNumber(cost_price,'Cost'), wholesale_price || 0, Number(retail_price), mrp || null, optionalNumber(weight_grams,'Weight',{integer:true}),
       discount_type || 'none', discount_value || 0, low_stock_threshold || null,
       is_active !== false, variantId]);
+  if(warranty!==undefined)await db.query('UPDATE product_variants SET warranty_terms=? WHERE id=?',[warranty?JSON.stringify(warranty):null,variantId]);
 }
 
 // Variants at or below their effective low-stock threshold (variant override, falling back to product default)

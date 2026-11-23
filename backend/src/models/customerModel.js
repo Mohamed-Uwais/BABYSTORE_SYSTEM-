@@ -56,19 +56,21 @@ async function getCustomerById(id) {
 }
 
 async function getCustomerByPhone(phone) {
-  const [rows] = await db.query('SELECT * FROM customers WHERE phone = ?', [phone]);
+  const [rows] = await db.query("SELECT * FROM customers WHERE REPLACE(REPLACE(REPLACE(REPLACE(phone,' ',''),'-',''),'(',''),')','') IN (?)", [require('../utils/phone').mobileAliases(phone)]);
+  if(rows.length>1)throw Object.assign(Error('Multiple historical profiles use this mobile number; owner reconciliation is required'),{status:409});
   return rows[0] || null;
 }
 
 async function findOrCreateCustomer({ phone, full_name, email, address, city, customer_type, source_channel }) {
+  phone=require('../utils/phone').normalizeMobile(phone);
   const existing = await getCustomerByPhone(phone);
   if (existing) return existing;
 
   const [result] = await db.query(
     `INSERT INTO customers (phone, full_name, email, address, city, customer_type, source_channel)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)`,
     [phone, full_name || null, email || null, address || null, city || null,
-     customer_type || 'walk_in', source_channel || 'pos']
+     'loyalty', source_channel || 'pos']
   );
 
   return getCustomerByPhone(phone) ?? { id: result.insertId, phone };
@@ -78,7 +80,7 @@ async function updateCustomer(id, data) {
   const { full_name, phone, email, address, city } = data;
   await db.query(
     `UPDATE customers SET full_name = ?, phone = ?, email = ?, address = ?, city = ? WHERE id = ?`,
-    [full_name || null, phone, email || null, address || null, city || null, id]
+    [full_name || null, require('../utils/phone').normalizeMobile(phone), email || null, address || null, city || null, id]
   );
   return getCustomerById(id);
 }

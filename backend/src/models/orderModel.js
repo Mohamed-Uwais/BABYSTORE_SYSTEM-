@@ -118,7 +118,7 @@ async function createOrder(payload, transactionConnection = null) {
     for (const item of items) quantities.set(item.variant_id, (quantities.get(item.variant_id) || 0) + item.quantity);
     for (const item of [...items].sort((a, b) => a.variant_id - b.variant_id)) {
       const [[variant]] = await connection.query(
-        (payload.coupon_code || channel==='pos') ? 'SELECT v.current_stock,v.retail_price,v.cost_price,v.product_id,p.category_id,p.brand_id FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.id = ? FOR UPDATE' : 'SELECT current_stock, retail_price, cost_price FROM product_variants WHERE id = ? FOR UPDATE',
+        (payload.coupon_code || channel==='pos') ? 'SELECT v.current_stock,v.retail_price,v.cost_price,v.product_id,p.category_id,p.brand_id,v.warranty_terms FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.id = ? FOR UPDATE' : 'SELECT current_stock, retail_price, cost_price, warranty_terms FROM product_variants WHERE id = ? FOR UPDATE',
         [item.variant_id]
       );
       if (!variant) throw new Error(`Variant ${item.variant_id} not found`);
@@ -134,6 +134,8 @@ async function createOrder(payload, transactionConnection = null) {
       }
       Object.assign(item, { product_id: variant.product_id, category_id: variant.category_id, brand_id: variant.brand_id });
       item._cost_price = null;
+      item._warranty=require('../utils/warranty').terms(variant.warranty_terms);
+      if(item._warranty)item._serials=require('../utils/warranty').serials(item.serial_numbers,item.quantity,channel==='pos'&&item._warranty.serial_required);
     }
 
     // --- 3. Calculate totals ---
@@ -189,6 +191,7 @@ async function createOrder(payload, transactionConnection = null) {
       );
 
       if(snapshots) await connection.query('UPDATE order_items SET refund_paid_amount=?,discount_allocation=? WHERE id=?',[snapshots[index].paid/100,JSON.stringify(snapshots[index]),insertedItem.insertId]);
+      if(item._warranty)await connection.query('UPDATE order_items SET warranty_snapshot=?,warranty_serials=?,warranty_start_date=? WHERE id=?',[JSON.stringify(item._warranty),JSON.stringify(item._serials),channel==='pos'&&item._warranty.start_policy==='sale'?new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()):null,insertedItem.insertId]);
       if (isPOS) {
         await fifo.consume(connection,insertedItem.insertId,item.variant_id,item.quantity);
         await connection.query(

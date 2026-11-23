@@ -8,7 +8,7 @@ router.use((req,res,next)=>req.method==='GET' ? next() : require('../middleware/
 router.get('/billing-variants', async (req, res) => {
   const db = require('../config/db');
   const [rows] = await db.query(`SELECT v.id AS variant_id, v.sku, v.barcode, v.variant_label, v.mrp,
-    v.retail_price, v.wholesale_price, v.current_stock, p.name, t.min_quantity, t.tier_price, t.label
+    v.retail_price, v.wholesale_price, v.current_stock, v.warranty_terms, p.name, t.min_quantity, t.tier_price, t.label
     FROM product_variants v JOIN products p ON p.id=v.product_id
     LEFT JOIN variant_price_tiers t ON t.variant_id=v.id
     WHERE p.is_active AND v.is_active ORDER BY p.name,v.id,t.min_quantity`);

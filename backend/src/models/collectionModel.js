@@ -15,7 +15,7 @@ async function report(filters={}){
  const groups=new Map();for(const row of counter){if(!groups.has(row.order_id))groups.set(row.order_id,[]);groups.get(row.order_id).push(row);}
  for(const rows of groups.values()){
    try{for(const r of counterCollections(rows[0],rows))events.push({key:'counter:'+r.id,date:r.date,source:'Counter receipt',order_number:r.order_number,method:r.payment_method,account:r.reference_note||null,business_received:Number(r.amount),merchandise_received:r.merchandise_amount,delivery_received:r.delivery_amount,fifo_cost:r.recognized_fifo_cost});}
-   catch(error){exceptions.push({order_number:rows[0].order_number,message:error.message});}
+   catch(error){exceptions.push({order_number:rows[0].order_number,message:error.message});events.push({key:'counter-exception:'+rows[0].order_id,date:rows[0].date,source:'Counter receipt requiring reconciliation',order_number:rows[0].order_number,needs_reconciliation:true,fifo_cost:null});}
  }
  const [credit]=await db.query(`SELECT r.*,o.order_number,DATE_FORMAT(r.business_receipt_date,'%Y-%m-%d') date,DATE_FORMAT(v.business_date,'%Y-%m-%d') reversal_date FROM credit_receipts r JOIN orders o ON o.id=r.order_id LEFT JOIN credit_receipt_reversals v ON v.receipt_id=r.id`);
  const addReversible=(event,reversalDate)=>{
