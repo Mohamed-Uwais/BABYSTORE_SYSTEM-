@@ -78,6 +78,7 @@ app.use('/api/customers', protect, requirePermission('customers', 'billing'), cu
 app.use('/api/suppliers', protect, requirePermission('purchasing'), supplierRoutes);
 app.use('/api/purchase-orders', protect, requirePermission('purchasing'), purchaseOrderRoutes);
 app.use('/api/catalog', protect, requirePermission('inventory'), catalogRoutes);
+app.use('/api/website-studio',protect,requirePermission('settings'),require('./routes/websiteStudioRoutes'));
 app.use('/api/inventory', protect, requirePermission('inventory'), inventoryRoutes);
 app.use('/api/settings', protect, (req, res, next) => {
   if (req.method === 'GET' && req.path === '/') return next(); // Receipt/store metadata is needed by cashiers.

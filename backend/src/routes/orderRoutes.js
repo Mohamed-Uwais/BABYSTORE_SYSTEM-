@@ -13,6 +13,28 @@ router.get('/', orderController.listOrders);
 router.get('/:id', requireBill, orderController.getOrder);
 router.get('/:id/returns', requireBill, orderController.getReturns);
 router.get('/:id/return-items', requireBill, requirePermission('refunds'), orderController.getReturnItems);
+router.post('/:id/warranty/:itemId',restrictTo('owner','admin'),async(req,res)=>{
+ const db=require('../config/db'),connection=await db.getConnection();
+ try{
+  await connection.beginTransaction();
+  const [[item]]=await connection.query('SELECT i.*,o.status,o.fulfillment_type FROM order_items i JOIN orders o ON o.id=i.order_id WHERE i.id=? AND i.order_id=? FOR UPDATE',[req.params.itemId,req.params.id]);
+  if(!item)throw Error('Order item not found');
+  const warranty=require('../utils/warranty'),terms=warranty.terms(item.warranty_snapshot);
+  if(!terms)throw Error('No original warranty snapshot; historical terms must not be invented');
+  if(!terms.start_policy)throw Error('Original warranty start policy is unresolved; an authorised policy resolution is required');
+  if(typeof req.body.reason!=='string'||!req.body.reason.trim()||req.body.reason.length>500)throw Error('Record event evidence (maximum 500 characters)');
+  const serials=warranty.serials(req.body.serial_numbers,item.quantity,terms.serial_required);
+  const previous=typeof item.warranty_serials==='string'?JSON.parse(item.warranty_serials):item.warranty_serials;
+  if(item.warranty_start_date){if(JSON.stringify(previous)!==JSON.stringify(serials))throw Error('Activated warranty serials cannot be overwritten');await connection.commit();return res.json({success:true});}
+  if(terms.start_policy==='delivery'&&item.status!=='delivered')throw Error('Record delivery before activating the warranty');
+  if(terms.start_policy==='collection'&&item.fulfillment_type!=='pickup')throw Error('Collection warranty requires a pickup order');
+  if(['cancelled','refunded','pending'].includes(item.status))throw Error('Order is not eligible for warranty activation');
+  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date());
+  await connection.query('UPDATE order_items SET warranty_serials=?,warranty_start_date=? WHERE id=?',[JSON.stringify(serials),date,item.id]);
+  await connection.query('INSERT INTO order_status_history(order_id,status,changed_by,notes) VALUES(?,?,?,?)',[req.params.id,'warranty_activated',req.user.id,JSON.stringify({item_id:item.id,event:terms.start_policy,date,serials,evidence:req.body.reason.trim()})]);
+  await connection.commit();res.json({success:true});
+ }catch(error){await connection.rollback();res.status(400).json({message:error.message});}finally{connection.release();}
+});
 router.post('/:id/refund-allocation', restrictTo('owner'), async (req,res,next)=>{
   const db = require('../config/db');
   const {reason,amounts}=req.body;

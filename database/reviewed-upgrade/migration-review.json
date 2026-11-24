@@ -1,0 +1,347 @@
+{
+  "snapshot": "C:/Users/User/Downloads/littora-production-schema.json",
+  "scope": "Schema effects only; no claim about historical execution or production row contents",
+  "migrations": [
+    {
+      "file": "database/migrations/001_baseline.sql",
+      "sha256": "a79edbfcff4b22a9a1c1ba9ab75c967bef7b618670df2294c5b099c617dcb4d8",
+      "status": "baseline-present-no-history",
+      "review": "All 38 non-ledger tables from the canonical schema exist; definitions differ. 001 is SELECT 1 and is not evidence of a historical install."
+    },
+    {
+      "file": "database/migrations/002_product_images.sql",
+      "sha256": "c571fdcda90fba9bf39546dd116370ac3e873efc8f0c039a33534a8b6b0d9ff3",
+      "status": "present-compatible-variation",
+      "review": "product_images exists with required keys/FKs. sort_order is UNSIGNED NOT NULL and is_primary NOT NULL; preserve stricter existing definitions."
+    },
+    {
+      "file": "database/migrations/003_order_items_cost_snapshot.sql",
+      "sha256": "9b6c0eea74043f200d45bad4f3cc9ac4d9dfe0c41de2ec312d0ecb5c41224e36",
+      "status": "present",
+      "review": "order_items.cost_price_snapshot exists, DECIMAL(10,2) NULL."
+    },
+    {
+      "file": "database/migrations/004_orders_payment_slip.sql",
+      "sha256": "6ffdd99270e02cf7b8d8330752db96a7cbf673b22509f2d3cdff1192d74983e8",
+      "status": "present",
+      "review": "orders.payment_slip_url exists, VARCHAR(500) NULL."
+    },
+    {
+      "file": "database/migrations/005_chatbot_extensions.sql",
+      "sha256": "d55fe6e51f24ac37ae3c103a28ca0d91d930872d0e4160ad6efd85e8ed4ec1cd",
+      "status": "present-compatible-variation",
+      "review": "Chatbot extension columns and message_routing_log exist. Preserve wider unsigned ghost_nudge_count and existing nullability/collations; do not replay ALTER blindly."
+    },
+    {
+      "file": "database/migrations/006_order_status_history.sql",
+      "sha256": "8812d26752154b5a8505c0099c53ed2b36359531ce10fd6f91847fc7efdc7725",
+      "status": "present",
+      "review": "order_status_history exists with order/staff relationships."
+    },
+    {
+      "file": "database/migrations/007_promotions.sql",
+      "sha256": "9ab25f6008cf028bd89c3f89dbad23f78a15f8de90d41a287a834931517316d9",
+      "status": "present",
+      "review": "promotions, promotion_targets, promotion_bundle_items and promotion_usage exist."
+    },
+    {
+      "file": "database/migrations/008_user_permissions.sql",
+      "sha256": "ef37f013122d764e315cfea6399040697ed2427b989054c58a90cb806d1c7c8f",
+      "status": "present",
+      "review": "user_permissions exists with unique user/permission and user FK."
+    },
+    {
+      "file": "database/migrations/009_website_content.sql",
+      "sha256": "a5714f568c62144398c3b522b1d1cb8307a12c1fd2f1a357383db98b68b006b2",
+      "status": "present-compatible-variation",
+      "review": "website_content and contact_messages exist. contact_messages.id is signed INT rather than migration unsigned; preserve existing IDs/type."
+    },
+    {
+      "file": "database/migrations/010_blog_extensions.sql",
+      "sha256": "3b5693fae82d0476904eade303a238f5c6dc99d1391c972142484c9c127e90e7",
+      "status": "present-compatible-variation",
+      "review": "excerpt and updated_at exist; excerpt is TEXT, not VARCHAR(500). Do not narrow or truncate."
+    },
+    {
+      "file": "database/migrations/011_delivery_pack_fee.sql",
+      "sha256": "b3baed76a032cc47b36a94dedc4c3ba23c2f6b91e712192811e1fd4914fe8fd7",
+      "status": "present",
+      "review": "delivery_zones.per_additional_pack_fee exists."
+    },
+    {
+      "file": "database/migrations/012_customer_credit_limit.sql",
+      "sha256": "ea7bba751fbfcb9b092e4c53b1d1ade2104c0f646d6f6689252328d909ca1823",
+      "status": "present",
+      "review": "customers.credit_limit exists, nullable DECIMAL(10,2)."
+    },
+    {
+      "file": "database/migrations/013_payment_methods_expansion.sql",
+      "sha256": "e8236e8c7e74e2b3276512a4362991a50286a64a1b763c4790dcf18b959878a5",
+      "status": "schema-present-data-unverified",
+      "review": "payment_method enum includes store_credit/pay_later/cod. The joined historical UPDATE cannot be proven from DDL. Baseline refuses matching rows until individually reconciled."
+    },
+    {
+      "file": "database/migrations/014_quotations.sql",
+      "sha256": "0cd4d3393ed00532894bf4773707e7ee0fee9abd44f337587ab4ab04fae211c0",
+      "status": "partial",
+      "review": "quotations exists but lacks updated_at. Preserve extra rejected/cancelled statuses and existing subtotal/grand_total defaults; add only missing timestamp."
+    },
+    {
+      "file": "database/migrations/015_chatbot_channel_expansion.sql",
+      "sha256": "7a2fb34283aa53548020c420df527ed118b853b1f930242cbe2b213a6a0f9c84",
+      "status": "present",
+      "review": "chatbot_conversations.channel includes simulator and web."
+    },
+    {
+      "file": "database/migrations/016_schema_migrations.sql",
+      "sha256": "39fd115df9bc6eaaf91f62faf82e0f81611dec860f2288eef3be8965dab4005f",
+      "status": "missing-ledger",
+      "review": "schema_migrations absent. File is SELECT 1; the runner creates the table. Establish reviewed baseline evidence, not guessed history."
+    },
+    {
+      "file": "database/migrations/017_checkout_requests.sql",
+      "sha256": "28c24aa965d64886f743199a48b446cc36e880ea0454b09681936af72f59b321",
+      "status": "present",
+      "review": "checkout_requests has ascii request key PK, payload hash, nullable order_id and timestamp."
+    },
+    {
+      "file": "database/migrations/022_receipt_paper.sql",
+      "sha256": "ee74716ac03b3aac61fbe2064db533f1be39be6ae828bda4c67a8ecabf181424",
+      "status": "missing",
+      "review": "Receipt paper selector column."
+    },
+    {
+      "file": "database/migrations/023_receipt_layout.sql",
+      "sha256": "ec6f3da7c8f50f78afe1f06e626f62a241d49589097c58965a440ff467beb208",
+      "status": "missing",
+      "review": "Receipt width/margin/font/logo fields."
+    },
+    {
+      "file": "database/migrations/024_print_fields_labels.sql",
+      "sha256": "6281c1f9067aa3b0a876e72c576e20e2ebf70eb1eb4b96263bf8afad73482803",
+      "status": "missing",
+      "review": "Label dimensions/layout/content and receipt visible-field settings."
+    },
+    {
+      "file": "database/migrations/025_payment_receipt_snapshots.sql",
+      "sha256": "c22a545dbda5afb82b71703de73f38f3ab5f2fdcfabb1ad393860d1dbd5db1d8",
+      "status": "missing",
+      "review": "Cash tender and receipt coupon snapshots."
+    },
+    {
+      "file": "database/migrations/026_partial_receiving.sql",
+      "sha256": "65d0510575df219565678e388ec5137a7458bdf6ca0da5a29411aaa8b6ec3112",
+      "status": "missing",
+      "review": "Stock batch purchase-order-item FK/index. Existing batch-to-line mapping requires evidence."
+    },
+    {
+      "file": "database/migrations/027_fifo_and_return_evidence.sql",
+      "sha256": "e9fb3a3a8be47c61ef0a593ed3d8712fee3be0889734e11aa7ec38458b6ac949",
+      "status": "missing",
+      "review": "FIFO allocations, original paid-item/discount evidence, return FIFO costs and audited discount reviews. No historical backfill is authorized."
+    },
+    {
+      "file": "database/migrations/028_return_transactions.sql",
+      "sha256": "65ffe4632c8060b3120fe436d6a8164bbdcc06833a7cdf2436b4caeeaf2441b1",
+      "status": "missing",
+      "review": "Return transaction/retry/credit ledger."
+    },
+    {
+      "file": "database/migrations/029_purchase_finance.sql",
+      "sha256": "47c9feb746f53582b5d8a7f33004b56b5cf155cbe58fddbc8832490c16d9487e",
+      "status": "missing",
+      "review": "Purchase charge/payment/invoice tables and finance_tracked flag. Historical obligations remain unreconciled."
+    },
+    {
+      "file": "database/migrations/030_purchase_order_retries.sql",
+      "sha256": "e9fd2b55c21b99b674a030fdd875e4e3a72ef93ec0717299b511b5e6286c9bb1",
+      "status": "missing",
+      "review": "Purchase submission key/hash and uniqueness."
+    },
+    {
+      "file": "database/migrations/031_purchase_invoice_and_reversals.sql",
+      "sha256": "f8a716c91284e10411a2af6226cf7894ff33aa1cf89878d2510398a84109329b",
+      "status": "missing",
+      "review": "Supplier invoice fields/index and purchase-payment reversal records."
+    },
+    {
+      "file": "database/migrations/032_courier_remittances.sql",
+      "sha256": "fb0bfe1ecf7e43c12b2593240821ebd5919176d80d36e6fdfd967380accbaf95",
+      "status": "partial",
+      "review": "order_deliveries.settled and settled_at already exist. New remittance tables and customer_type courier value are missing. Existing settled flags do not prove remittance facts."
+    },
+    {
+      "file": "database/migrations/033_remittance_reversals.sql",
+      "sha256": "05a9441e63794e1c7be9520c015b3c6b94a38c4170eda03e5878858831ac2d8b",
+      "status": "missing",
+      "review": "Remittance reversal history."
+    },
+    {
+      "file": "database/migrations/034_settlement_accounting.sql",
+      "sha256": "962ce0c76afa200d6b94c35bc16be93c289bb8b0e3606cf6752fb8f131f006f3",
+      "status": "missing",
+      "review": "Receipt business date and fee/deduction/retained-delivery/FIFO fields."
+    },
+    {
+      "file": "database/migrations/035_unapplied_receipts.sql",
+      "sha256": "1239eb9edd03192a680c721de459510fff02697eb50669c7e4fa721c81c20f79",
+      "status": "missing",
+      "review": "Unapplied receipt source reference/FK."
+    },
+    {
+      "file": "database/migrations/036_credit_receipts.sql",
+      "sha256": "4003c7140413b5ccb0ce1257c7cf2819ca689f46a040ca992ee2cc0e8bf36db5",
+      "status": "missing",
+      "review": "Bill-linked credit collection facts."
+    },
+    {
+      "file": "database/migrations/037_credit_reversals.sql",
+      "sha256": "3af7275911893d4924018c8914f5ad7335223eb733a317ead9fb86d53ca2c900",
+      "status": "missing",
+      "review": "Credit reversal facts."
+    },
+    {
+      "file": "database/migrations/038_admin_role.sql",
+      "sha256": "2ce42c1b49141e9fa8f1b31ea514405928baf8ae74d2881229deaa4675ee0f1f",
+      "status": "change-required",
+      "review": "users.role lacks admin; existing owner/cashier values are preserved."
+    },
+    {
+      "file": "database/migrations/039_stock_adjustment_evidence.sql",
+      "sha256": "b06a587fb7eea03eb1f3404c67b422dc814b05751c4c091852bd9519f2290810",
+      "status": "missing",
+      "review": "Audited inventory adjustment evidence."
+    },
+    {
+      "file": "database/migrations/040_unknown_inventory_cost.sql",
+      "sha256": "bed787fe2663b89b0cab40d9aa77f79b1b8ebb9715fa72e1f6effcdc2be988c1",
+      "status": "change-required",
+      "review": "Product and batch costs are NOT NULL. Make nullable without reclassifying historical zero values."
+    },
+    {
+      "file": "database/migrations/041_collection_cost_allocations.sql",
+      "sha256": "00a75f606736d41a280f9429813c21acce8e6e03de68c3e17fc77768fef040b1",
+      "status": "missing",
+      "review": "Immutable collection FIFO allocation columns."
+    },
+    {
+      "file": "database/migrations/042_product_visibility_prerequisite.sql",
+      "sha256": "a2020d5e22047db4a469481cc57b0a67b0a0aded81b089ed925c5a8ed8ed7aa8",
+      "status": "present",
+      "review": "products.show_on_website already exists. Conditional migration must leave existing values unchanged."
+    },
+    {
+      "file": "database/migrations/043_settlement_deduction_cost.sql",
+      "sha256": "adb14c96d427b0a5ea8372a7b5dd72c17de1b35267b74c98f96d5148dbb3be58",
+      "status": "missing",
+      "review": "Settlement deduction-cost allocation."
+    },
+    {
+      "file": "database/migrations/044_warranty_snapshots.sql",
+      "sha256": "8cf35bfab5327ce3d43ddda8c4188a0ee49e901d739ac1880aca8ec53adf2b96",
+      "status": "missing-in-export",
+      "review": "Warranty columns remain missing in supplied production export. Current checkout implements variant editing, sale snapshots, serial validation, receipt/customer history and audited owner/admin activation. Unresolved policies and historical event dates remain pending rather than invented. Browser and hardware checks pending."
+    },
+    {
+      "file": "database/migrations/045_website_studio.sql",
+      "status": "missing-in-export",
+      "review": "Draft and immutable publication revisions; selectively integrated from preserved 018."
+    },
+    {
+      "file": "database/migrations/046_category_filters.sql",
+      "status": "missing-in-export",
+      "review": "Category attribute definitions and variant assignments; selectively integrated from preserved 019."
+    },
+    {
+      "file": "database/migrations/047_website_product_content.sql",
+      "status": "missing-in-export",
+      "review": "Product metadata/specifications/media; selectively integrated from preserved 020."
+    },
+    {
+      "file": "database/migrations/048_website_reservations.sql",
+      "status": "missing-in-export",
+      "review": "Website stock holds; selectively integrated from preserved 021. Historical pending orders have no invented reservation backfill."
+    }
+  ],
+  "additional_files": [
+    {
+      "file": "backend/migrations/add_expense_tracking.sql",
+      "status": "tables-present-seed-data-unverified",
+      "review": "Do not rerun unconditional expense-category INSERTs; check existing rows first."
+    },
+    {
+      "file": "backend/migrations/split_store_credit_pay_later.sql",
+      "status": "duplicates-013",
+      "review": "Same payment enum and unsafe historical backfill candidate logic; do not execute twice."
+    },
+    {
+      "file": "phase1-staging/database/migrations/018_website_studio.sql",
+      "status": "absent-separate-scope",
+      "review": "Staging-only duplicate effects of preserved branch 018; not in active runner."
+    },
+    {
+      "file": "preserved branch codex/phase1-integration:018..021",
+      "status": "selectively-integrated-renumbered",
+      "review": "Standalone implementations selectively integrated as active 045–048; older branch financial and permission modules not merged."
+    },
+    {
+      "file": "database/fix_credit_signs.sql; backend/fix_vps_data.sql; backend/reset_db.sql",
+      "status": "excluded-unsafe-for-upgrade",
+      "review": "Legacy scripts rewrite balances/signs, delete ledger entries or truncate data. Never include in this procedure. fix_vps_data also mixes schema changes with customer and courier mutations and enables notification defaults."
+    },
+    {
+      "file": "database/promotions_tables.sql",
+      "status": "standalone-duplicate-schema",
+      "review": "Promotion tables already exist; do not use as a second migration history or rerun as an upgrade."
+    },
+    {
+      "file": "database/full_sync.sql",
+      "status": "empty",
+      "review": "Zero bytes; not a backup or restoration source."
+    }
+  ],
+  "backend_gaps": [
+    {
+      "requirement": "store_settings.wa_notify_confirmed/wa_notify_shipped/wa_notify_delivered",
+      "status": "missing-no-active-migration",
+      "resolution": "Candidate upgrade adds flags disabled (0); no real WhatsApp messages sent."
+    },
+    {
+      "requirement": "variant discount vocabulary",
+      "status": "code-fixed-locally-verified",
+      "resolution": "Canonical none/percent/amount persisted; fixed/percentage input aliases retain meaning. Billing and website checkout use the same backend pricing function. Unit and authenticated synthetic billing checks passed."
+    },
+    {
+      "requirement": "daily credit repayment reporting",
+      "status": "code-fixed-locally-verified",
+      "resolution": "Daily summary uses credit receipt and reversal facts on business dates, excluding ledger store-credit adjustments. Last repayment ignores reversed receipts. Concurrent retry/reversal and HTTP-to-database total checks passed."
+    },
+    {
+      "requirement": "historical stock and collection attribution",
+      "status": "data-reconciliation-required",
+      "resolution": "Existing stock, settled flags, supplier obligations and credit repayments cannot become new FIFO/remittance/payment facts without original evidence."
+    }
+  ],
+  "runner_risks": [
+    "No migration history means generic runner attempts already-present effects.",
+    "003/004/005/010/011/012 use ADD COLUMN IF NOT EXISTS, rejected by local MySQL 8.0.45.",
+    "File-level BEGIN/ROLLBACK cannot undo preceding DDL statements.",
+    "Runner status creates a ledger table, so it is not read-only.",
+    "No checksum/effect verification or migration lock in generic runner.",
+    "Several new migrations are not retry-idempotent; inspect partial effects before resuming."
+  ],
+  "notes": [
+    "Quotation converted_order_id has an equivalent existing FK index under another name; do not duplicate it.",
+    "Mixed existing table collations are preserved. Database default and server version must be verified before repeating rehearsal with real restored data."
+  ],
+  "local_release_evidence": {
+    "date": "2026-11-24",
+    "unit_tests": 76,
+    "frontend_build": "passed",
+    "website_build": "passed",
+    "warranty_fixture": "REL-5ab0bd0f / ORD-2026-000022",
+    "credit_fixture": "ORD-2026-000021",
+    "production_data_rehearsal": "required; not performed",
+    "website_batch": "Draft isolation/stale write/preview/publish/restore HTTP checks passed; reservation POS oversell and rejection release passed. Acceptance/return/media permissions/concurrency and browser acceptance remain pending."
+  }
+}

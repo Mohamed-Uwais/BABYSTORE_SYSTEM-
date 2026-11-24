@@ -1,3 +1,4 @@
+import {WarrantyDetails} from '../components/Warranty';
 import Receipt from '../components/Receipt';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
@@ -405,6 +406,12 @@ export default function Orders() {
                       <div key={item.id} className="flex items-center justify-between text-sm">
                         <div className="flex-1">
                           <p className="font-medium text-slate-900 dark:text-white">{item.product_name}</p>
+                          <WarrantyDetails item={item}/>
+                          {item.warranty_snapshot&&!item.warranty_start_date&&<button onClick={async()=>{
+                            const reason=window.prompt('Owner/admin: evidence that the configured warranty event occurred TODAY. Do not use for a historical event.');if(!reason)return;
+                            const raw=window.prompt('Serial numbers, one per line (leave blank if none required)');if(raw===null)return;
+                            try{await client.post('/orders/'+selectedOrder.id+'/warranty/'+item.id,{reason,serial_numbers:raw.split('\n').map(s=>s.trim()).filter(Boolean)});await openOrder(selectedOrder.id)}catch(e){window.alert(e.response?.data?.message||'Warranty activation failed')}
+                          }}>Record warranty event today (owner/admin)</button>}
                           <p className="text-xs text-slate-500 dark:text-slate-400">{item.variant_label} · <span className="font-mono">{item.sku}</span> · qty {item.quantity} × <span className="font-mono">{money(item.unit_price)}</span></p>
                         </div>
                         <div className="flex items-center gap-2">

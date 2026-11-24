@@ -57,7 +57,7 @@ async function creditReport() {
   const [customers] = await db.query(`
     SELECT c.id, c.full_name, c.phone, c.loyalty_tier, c.credit_balance,
            (SELECT MAX(cl.created_at) FROM customer_ledger cl WHERE cl.customer_id = c.id AND cl.entry_type = 'credit_issued') AS last_credit_date,
-           (SELECT MAX(cl.created_at) FROM customer_ledger cl WHERE cl.customer_id = c.id AND cl.entry_type = 'credit_repaid') AS last_repayment_date
+           (SELECT MAX(r.business_receipt_date) FROM credit_receipts r WHERE r.customer_id = c.id AND NOT EXISTS(SELECT 1 FROM credit_receipt_reversals rev WHERE rev.receipt_id=r.id)) AS last_repayment_date
     FROM customers c
     WHERE c.credit_balance != 0
     ORDER BY c.credit_balance DESC

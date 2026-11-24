@@ -1,7 +1,7 @@
 function terms(value){
  if(value==null||value==='')return null;
  const v=typeof value==='string'?JSON.parse(value):value;
- if(!v||Array.isArray(v)||!Number.isSafeInteger(Number(v.duration_months))||Number(v.duration_months)<1||Number(v.duration_months)>600)throw Error('Warranty duration must be 1–600 whole months');
+ if(!v||typeof v!=='object'||Array.isArray(v)||typeof v.duration_months==='boolean'||!Number.isSafeInteger(Number(v.duration_months))||Number(v.duration_months)<1||Number(v.duration_months)>600)throw Error('Warranty duration must be 1–600 whole months');
  if(v.start_policy!=null&&!['sale','delivery','collection'].includes(v.start_policy))throw Error('Choose a supported warranty start policy or leave it unresolved');
  for(const key of ['provider','coverage','exclusions'])if(v[key]!=null&&(typeof v[key]!=='string'||v[key].length>2000))throw Error('Warranty text must fit 2000 characters');
  if(v.serial_required!=null&&typeof v.serial_required!=='boolean')throw Error('Warranty serial requirement must be true or false');

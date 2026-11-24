@@ -1,3 +1,4 @@
+import Receipt from '../components/Receipt';
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import client from '../api/client';
@@ -48,6 +49,7 @@ export default function Customers() {
   const [formError, setFormError] = useState('');
   const [formSaving, setFormSaving] = useState(false);
 
+  const [historyReceipt,setHistoryReceipt]=useState(null);
   const [creditReceipts,setCreditReceipts]=useState([]);
   const [repayOrder,setRepayOrder]=useState(''),[repayAccount,setRepayAccount]=useState(''),[repayDate,setRepayDate]=useState('');
   const [repayOpen, setRepayOpen] = useState(false);
@@ -299,7 +301,7 @@ export default function Customers() {
                           {detail.orders.map(o => (
                             <tr key={o.id} className="border-b border-slate-50 last:border-0 dark:border-slate-800/50">
                               <td className="py-2 pr-3 text-slate-500 dark:text-slate-400">{new Date(o.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
-                              <td className="py-2 pr-3 font-mono font-medium text-slate-900 dark:text-white">{o.order_number}</td>
+                              <td className="py-2 pr-3 font-mono font-medium text-slate-900 dark:text-white"><button onClick={()=>setHistoryReceipt({orderId:o.id,customerId:detail.id})}>{o.order_number} · Bill / warranty</button></td>
                               <td className="py-2 pr-3"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_COLORS[o.status] || 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>{o.status.replace('_', ' ')}</span></td>
                               <td className="py-2 text-right font-mono font-medium text-slate-900 dark:text-white">{money(o.grand_total)}</td>
                             </tr>
@@ -349,6 +351,7 @@ export default function Customers() {
         </div>
       </div>
 
+      {historyReceipt&&<Receipt {...historyReceipt} onClose={()=>setHistoryReceipt(null)}/>}
       {/* Add/Edit Modal */}
       <Modal open={formOpen} onClose={() => setFormOpen(false)} title={editingCustomer ? 'Edit Customer' : 'Add Customer'}>
         <form onSubmit={saveForm} className="space-y-3">

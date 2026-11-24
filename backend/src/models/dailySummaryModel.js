@@ -67,14 +67,17 @@ async function getDailySummary(date) {
   const [[creditIssued]] = await db.query(`
     SELECT COALESCE(SUM(credit_delta), 0) AS total
     FROM customer_ledger
-    WHERE entry_type = 'credit_issued' AND created_at >= ? AND created_at < ?
+    WHERE entry_type = 'credit_issued' AND COALESCE(reference_type,'') <> 'credit_receipt_reversal' AND created_at >= ? AND created_at < ?
   `, [dateStr, nextDate]);
 
   const [[creditRepaid]] = await db.query(`
-    SELECT COALESCE(SUM(ABS(credit_delta)), 0) AS total
-    FROM customer_ledger
-    WHERE entry_type = 'credit_repayment' AND created_at >= ? AND created_at < ?
-  `, [dateStr, nextDate]);
+    SELECT COALESCE(SUM(amount), 0) AS total FROM (
+      SELECT amount FROM credit_receipts WHERE business_receipt_date >= ? AND business_receipt_date < ?
+      UNION ALL
+      SELECT -r.amount FROM credit_receipt_reversals rev JOIN credit_receipts r ON r.id=rev.receipt_id
+      WHERE rev.business_date >= ? AND rev.business_date < ?
+    ) receipts
+  `, [dateStr, nextDate,dateStr,nextDate]);
 
   // 7. Stock alerts (items that crossed threshold today)
   const [stockAlerts] = await db.query(`

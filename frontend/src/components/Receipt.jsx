@@ -1,3 +1,4 @@
+import {WarrantyDetails} from './Warranty';
 import { previewReceipt } from './receiptPrint';
 import { useEffect, useRef, useState } from 'react';
 import client from '../api/client';
@@ -23,7 +24,7 @@ const PAYMENT_LABELS = {
   cod: 'Cash on Delivery',
 };
 
-export default function Receipt({ orderId, onClose, pendingPrint }) {
+export default function Receipt({ orderId, onClose, pendingPrint, customerId }) {
   const toast = useToast();
   const [order, setOrder] = useState(null);
   const [settings, setSettings] = useState(null);
@@ -33,7 +34,7 @@ export default function Receipt({ orderId, onClose, pendingPrint }) {
 
   useEffect(() => {
     Promise.all([
-      client.get(`/orders/${orderId}`),
+      client.get(customerId?`/customers/${customerId}/orders/${orderId}`:`/orders/${orderId}`),
       client.get('/settings'),
     ]).then(([orderRes, settingsRes]) => {
       setOrder(orderRes.data.data);
@@ -57,7 +58,7 @@ export default function Receipt({ orderId, onClose, pendingPrint }) {
         setLoading(false);
       }
     }).catch(()=>setLoading(false));
-  }, [orderId]);
+  }, [orderId, customerId]);
 
   useEffect(() => {
     if (loading || !order || !receiptRef.current || pendingPrint?.current !== orderId) return;
@@ -259,6 +260,7 @@ export default function Receipt({ orderId, onClose, pendingPrint }) {
             {order.items.map((item, i) => (
               <div key={i}>
                 <p className="font-medium">{item.product_name} {item.variant_label}</p>
+                <WarrantyDetails item={item}/>
                 {item.discount_allocation ? <div>
                   {Object.entries({promotion:'Promotion',coupon:'Coupon',manual:'Manual discount',loyalty:'Loyalty'}).map(([key,label])=>
                     item.discount_allocation[key]>0 && <p key={key}>{label}: {money(item.discount_allocation[key]/100,cur)}</p>)}

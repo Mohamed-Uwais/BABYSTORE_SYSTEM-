@@ -77,6 +77,7 @@ function orderHarness({ stock = 10, failInsert = false, deducted = 0 } = {}) {
     rollback: async () => calls.push('rollback'), release: () => calls.push('release'), destroy: () => calls.push('destroy'),
     query: async (sql, params) => {
       calls.push({ sql, params });
+      if(sql.includes('AS reserved FROM website_stock_reservations'))return [[{reserved:0}]];
       if (sql.includes('GET_LOCK')) return [[{ acquired: 1 }]];
       if (sql.includes('RELEASE_LOCK')) return [[{ released: 1 }]];
       if (sql.includes('FROM stock_batches WHERE')) return [[{id:1,quantity_remaining:stock,unit_cost:20}]];
@@ -149,7 +150,7 @@ test('successful exchange commits exactly once after return and replacement', as
 
 test('public checkout replays a committed result before consulting expired promotions', async () => {
   const controller = load('../src/controllers/publicController.js', {
-    '../config/db': {}, '../models/publicModel': {}, '../models/orderModel': {}, '../models/deliveryModel': {},
+    '../config/db': {getConnection:async()=>({query:async()=>[[{acquired:1}]],release(){}})}, '../models/publicModel': {}, '../models/orderModel': {}, '../models/deliveryModel': {},
     '../utils/applyPromotions': async () => assert.fail('replay must not reprice'),
     '../utils/checkoutRequest': { requestHash: () => 'hash', completedRequest: async () => ({ orderId: 7, order_number: 'ORD-7' }) },
   });
@@ -161,7 +162,7 @@ test('public checkout replays a committed result before consulting expired promo
 test('website checkout applies existing promotions and free delivery to the committed payload', async () => {
   let submitted;
   const controller = load('../src/controllers/publicController.js', {
-    '../config/db': { query: async sql => {
+    '../config/db': {getConnection:async()=>({query:async()=>[[{acquired:1}]],release(){}}), query: async sql => {
       if (sql.includes('SELECT pv.retail_price')) return [[{ retail_price: '100.00', discount_type: 'none', discount_value: 0, product_id: 1 }]];
       if (sql.includes('variant_price_tiers')) return [[]];
       if (sql.startsWith('SELECT id FROM customers WHERE REPLACE')) return [[]];
@@ -175,7 +176,7 @@ test('website checkout applies existing promotions and free delivery to the comm
     '../utils/checkoutRequest': { requestHash: () => 'hash', completedRequest: async () => null },
   });
   const res = response();
-  await controller.checkout({ headers: {}, body: {
+  await controller.checkout({ headers: {'idempotency-key':'website-test-key'}, body: {
     phone: '0770000000', full_name: 'Test', fulfillment_type: 'delivery', delivery_zone_id: 1,
     delivery_address: 'Test address', payment_method: 'cod',
     items: JSON.stringify([{ variantId: 1, qty: 2, price: 1 }]),

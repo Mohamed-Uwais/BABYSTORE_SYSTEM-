@@ -1,3 +1,4 @@
+import {WarrantyEditor} from '../components/Warranty';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import client from '../api/client';
@@ -610,6 +611,7 @@ function EditProductDrawer({ product, categories, brands, onClose, onSaved, init
 
 function EditVariantDrawer({ variant, onClose, onSaved }) {
   const [form, setForm] = useState({
+    warranty_terms: variant.warranty_terms || null,
     variant_label: variant.variant_label || '',
     sku: variant.sku || '',
     barcode: variant.barcode || '',
@@ -676,6 +678,7 @@ function EditVariantDrawer({ variant, onClose, onSaved }) {
   return (
     <Drawer onClose={onClose} title="Edit Variant">
       <p className="mb-4 text-sm font-medium text-slate-500 dark:text-slate-400">{variant.product_name}</p>
+      <WarrantyEditor value={form.warranty_terms} onChange={value=>upd('warranty_terms',value)}/>
       <div className="space-y-3">
         {error && <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">{error}</div>}
         <input value={form.variant_label} onChange={(e) => upd('variant_label', e.target.value)} placeholder="Label (e.g. Size M)" className={`${ic} w-full`} />
@@ -693,8 +696,8 @@ function EditVariantDrawer({ variant, onClose, onSaved }) {
         <div className="grid grid-cols-2 gap-2">
           <select value={form.discount_type} onChange={(e) => upd('discount_type', e.target.value)} className={ic}>
             <option value="none">No discount</option>
-            <option value="percentage">% discount</option>
-            <option value="fixed">Fixed discount</option>
+            <option value="percent">% discount</option>
+            <option value="amount">Fixed discount</option>
           </select>
           {form.discount_type !== 'none' && (
             <input type="number" value={form.discount_value} onChange={(e) => upd('discount_value', e.target.value)} placeholder="Discount value" className={`${ic} font-mono`} />

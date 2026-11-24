@@ -19,23 +19,23 @@ This checklist records requirement-level acceptance. Partial implementations rem
 
 ## Website
 - N Retain existing URLs/data and verify Shop, Blog, About, Contact, Track Order, search, cart, checkout and POS integration.
-- N Continuous homepage, smooth scrolling and active sections.
-- N Partial-name and tolerant search, live suggestions and alternatives.
-- N Combined category filters, sort, selected indicators, clear-all and preserved state.
+- R Continuous homepage, smooth scrolling and active sections. See current integration evidence; full UI acceptance pending.
+- R Partial-name and tolerant search, live suggestions and alternatives. See current integration evidence; full UI acceptance pending.
+- R Combined category filters, sort, selected indicators, clear-all and preserved state. See current integration evidence; full UI acceptance pending.
 - N Diapers — brand, size, tape/pant, pack pieces, price, availability.
 - N Toys — type, age, brand, price, availability.
 - N Flowers/decor — bouquet, hanging flowers, vase, bonsai, colour, material, price, availability.
-- N POS-managed product/variant attributes, media, specifications, variants, related products, quick shopping and price per diaper.
-- N Manual visibility plus automatic unsellable hiding with manual hiding preserved on restock.
+- R POS-managed product/variant attributes, media, specifications, variants, related products, quick shopping and price per diaper. See current integration evidence; full UI acceptance pending.
+- R Manual visibility plus automatic unsellable hiding with manual hiding preserved on restock. See current integration evidence; full UI acceptance pending.
 - R Server price/discount/stock checks and new-order discount allocations. Full checkout acceptance pending.
-- N Repeat orders with current prices and stock.
+- R Repeat orders with current prices and stock. See current integration evidence; full UI acceptance pending.
 - N Shared Sri Lankan phone normalization for all four specified formats.
-- N POS-managed pages, sections/order/visibility, banners, offers, menus, video, social links, FAQs, policies, blogs and appearance.
-- N Draft, preview, publish and revision restore.
-- N Instagram, YouTube, TikTok and Facebook links/icons.
-- N Editable validated video/animation uploads, playback controls and static fallbacks.
-- N Layered premium visual design, perspective, lighting, depth, motion and transitions.
-- N Touch, keyboard, reduced motion, standard/enhanced/off modes, stable layouts and scrolling.
+- R POS-managed pages, sections/order/visibility, banners, offers, menus, video, social links, FAQs, policies, blogs and appearance. See current integration evidence; full UI acceptance pending.
+- R Draft, preview, publish and revision restore. See current integration evidence; full UI acceptance pending.
+- R Instagram, YouTube, TikTok and Facebook links/icons. See current integration evidence; full UI acceptance pending.
+- R Editable validated video/animation uploads, playback controls and static fallbacks. See current integration evidence; full UI acceptance pending.
+- R Layered premium visual design, perspective, lighting, depth, motion and transitions. See current integration evidence; full UI acceptance pending.
+- R Touch, keyboard, reduced motion, standard/enhanced/off modes, stable layouts and scrolling. See current integration evidence; full UI acceptance pending.
 - N WebP optimization preserving originals/transparency, loading performance, accessibility, SEO, metadata, robots, sitemap and favicon.
 - N Actual browser performance measurement.
 
@@ -117,7 +117,7 @@ This checklist records requirement-level acceptance. Partial implementations rem
 - R Receipt dates/remaining quantities/landed costs, exact sale allocations, latest purchase cost separated from sale snapshots.
 - R Transactional stock protection and linked returns; concurrent last-unit sale and return retries checked.
 - R Historical missing batch evidence blocks invented attribution and saleable restoration.
-- N Optional warranty duration/provider/terms/serial requirement, sale snapshot and customer history.
+- R Warranty terms and unresolved/sale/delivery/collection policy editing, per-unit serial validation, immutable sold snapshots, receipt/customer bill history and audited owner/admin activation implemented. Authenticated synthetic checks pass; browser/physical receipt review pending. Historical unknown terms/dates are not backfilled.
 - B Warranty start-date policy requires confirmation.
 
 ## Purchasing
@@ -177,12 +177,189 @@ This checklist records requirement-level acceptance. Partial implementations rem
 
 Restart from C:\Users\User\BABYSTORE-POS using & .\scripts\restart-print-review.ps1.
 
-## Current verification evidence — 2026-11-23
-- Latest backend suite: 59 passed, zero failed. Final frontend production build passed, including blank-retail validation; git diff --check passed.
+## Current verification evidence — 2026-11-24
+- Current backend suite: 67 passed, zero failed. Both POS and website production builds passed after these changes. git diff --check passed. Builds and unit checks are not browser acceptance.
+- Production-schema review (user-requested priority): all 42 exported tables compared with canonical/full/VPS schemas, 40 active migrations and preserved integration migrations. Synthetic upgrade, source-schema gate, incomplete-schema/data-conflict rejection, 40 evidence-backed baseline records, retry, schema-drift rejection and 22 read-only preflight result sets passed on isolated MySQL 8.0.45. Evidence: database/reviewed-upgrade/rehearsal.json and migration-review.json. No production connection or mutation. Real-data reconciliation and restored-backup rehearsal remain required; discount vocabulary and credit event/reporting defects are now fixed. Wider N items and browser acceptance remain open.
 - Authenticated `.print-test/cashier-boundaries.cjs` passed exact cap, previous-day denial, deterministic equal timestamps, stop-before-exceeding, oversized newest bill, pagination/search/export, direct bill access, scoped older operational history and owner/admin access. Additional product cost redaction, packing total omission and historical analytics denial passed.
 - `.print-test/stock-adjustments.cjs` passed cross-batch removal, cost evidence, concurrent retry, stale count, missing cost, evidenced addition and reconciliation. Latest fixture STOCK-ef8b00db; separate LEGACY/UNKNOWN fixtures share that suffix.
-- `.print-test/credit-reversal.cjs`: ORD-2026-000019 concurrent repayment/reversal each changed debt once; collected merchandise netted to zero. Read-only authenticated verification confirmed the stored FIFO cost and its exact opposite reversal. Immutable allocation rounding/reversal unit tests pass; full courier API acceptance of the new snapshot remains R.
+- `.print-test/credit-reversal.cjs`: ORD-2026-000021 concurrent repayment/reversal each changed debt once; collected merchandise netted to zero. Read-only authenticated verification confirmed the stored FIFO cost and its exact opposite reversal. Immutable allocation rounding/reversal unit tests pass; full courier API acceptance of the new snapshot remains R.
 - Migrations 039–042 applied only after database name/data-directory checks. Existing missing migrations 002/006 were applied to the isolated database. Catalogue now responds successfully; no production configuration changed.
 - Browser automation stopped because it could not identify the current browser URL with policy confidence. No new browser/UI verification claimed this continuation. Earlier printing evidence remains historical evidence, not a fresh full regression.
 - Source changes and nine product images retained. No push, merge, deployment or production changes.
 - Remaining N entries above are implementation gaps, not external blockers. Provider/hardware dependencies do not establish completion of independent work.
+
+## Consolidated local release preparation — 2026-11-24
+- V Canonical variant discount amount/percent plus backward-compatible fixed/percentage input aliases. Inventory loads/saves both fields; Billing uses discounted catalogue price; cashier backend validation and website checkout share the calculation. Purchasing costs/landed-cost calculations remain separate from retail discounts. Existing promotion/manual bill-discount vocabulary is intentionally separate.
+- V Daily credit receipts/reversals use business dates once each; last repayment excludes reversed receipts. HTTP totals matched isolated receipt facts: 2026-11-21 = 800.00 and 2026-11-24 = -200.00. Legacy manual repayments need reconciliation rather than assumed receipt attribution.
+- V Warranty HTTP fixture REL-5ab0bd0f / ORD-2026-000022: aliases persist, serials captured, sale date recorded, collection date initially unknown, concurrent activation creates one audited event, overwrite refused, customer history retains terms, later product edit leaves original terms/price unchanged, duplicate serials rejected. Activation deliberately requires an owner/admin assertion that the configured event happened today; unresolved policies and historical events are not assigned dates.
+- V Refreshed 42-table schema rehearsal on MySQL 8.0.45; 40 audited baseline records/retry, source and drift rejection, unresolved 013 refusal, and 22 preflight result sets passed. No production connection. Artifacts in database/reviewed-upgrade remain conditional on real-data rehearsal.
+- R POS http://127.0.0.1:15222/settings and website http://127.0.0.1:15223/ returned HTTP 200; website public API proxy returned isolated catalogue data. These are HTTP checks, not visual/browser checks.
+- R Active checkout now contains selectively integrated studio, attributes, product media, typo search, homepage controls and repeat-order screen. Archived financial code was not merged. Connected API evidence below supersedes the earlier missing-feature audit; complete browser acceptance remains pending.
+- B Physical printer/scanner/drawer verification and real courier/WhatsApp credentials/provider verification remain external dependencies. Visual review remains pending under the existing browser restriction.
+
+Combined review: Inventory → edit REL-5ab0bd0f variants; inspect discount and warranty policy fields. Billing → add those variants and enter serials. Orders → ORD-2026-000022 → review immutable warranty, receipt preview/copy/image export. Customers → original bill/warranty link. Reports → collections and daily credit values; compare business dates, including reversed receipt ORD-2026-000021. Website → Shop and existing pages; missing integration features above are not claimed delivered.
+
+Restart POS from the original folder: `& .\scripts\restart-print-review.ps1`. Website in a separate PowerShell terminal: `$env:LITTORA_REVIEW="1"; npm --prefix website run dev -- --host 127.0.0.1 --port 15223 --strictPort`. Do not start a second listener if the existing website process is healthy. Private local credentials remain in `.print-test/review-login.json`; do not commit/share them.
+
+Manual release gates: accept local review; inspect the intended diff and preserve existing unrelated work/images; verify external Git/VPS deployment hooks (no tracked GitHub/GitLab workflow found); user integrates/commits/pushes the accepted release manually. Before production DDL, restore a complete production backup in isolation, run data-preflight.sql, resolve evidence-backed historical questions, check source schema, apply upgrade-schema.sql, check target schema, then record the reviewed baseline. Use `node scripts/baseline-reviewed-schema.cjs <private-connection.json> --source`, then after the reviewed SQL `node scripts/baseline-reviewed-schema.cjs <private-connection.json>`, and only after reconciliation add `--record`. Never use the generic migration runner to infer missing history. On the VPS retrieve the exact accepted revision without discarding local configuration, install locked dependencies with `npm ci` in backend/frontend/website, run both builds, freeze all writers and take/verify the final backup before repeating approved migration steps. Restart the actual configured service only after all gates pass, then verify login, permissions, a controlled sale/return, inventory and collections. VPS path/service manager and external hooks are not established here; do not invent commands for them. DDL is not file-transaction rollback-safe: restore the matching backup/application before writers resume; after new writes, recovery requires reconciling those writes/PITR. Production-data rehearsal has NOT been performed.
+
+## Website integration in progress — 2026-11-24
+- R Selectively integrated studio publication/revisions, category attributes, product metadata/media, typo search/live suggestions, managed homepage/navigation/appearance and repeat-order UI into original checkout. Existing finance, FIFO, warranty and cashier modules retained. Migrations renumbered 045–048; no branch switch or merge.
+- V Connected local studio HTTP checks: unpublished isolation, stale-save rejection, signed preview, publication, restoration to draft and explicit republish. Synthetic content restored after test.
+- V Reservation fixture ORD-2026-000023 blocked POS oversell; rejection released reservation without increasing physical stock. Physical adjustment and status bypass guards added; acceptance/concurrent returns and cross-module regression still pending. Historical pending orders are not automatically assigned holds.
+- V Backend suite 76 passed; POS and website builds passed before the latest status/adjustment guard edits. Schema rehearsal 022–048 and 44 audited baseline entries/retry passed; 22 preflight sets passed.
+- R Product media, category UI, repeat order and motion/navigation are implemented but awaiting connected acceptance checks; do not treat earlier N entries as verified until those checks pass. Browser/hardware checks remain pending.
+- N Remaining independent POS gaps above remain in scope; this entry is progress evidence, not a release handover.
+
+- V Latest website integration evidence: category version conflicts, product/variant attributes, filter results, specification readback, typo search and anonymous Studio denial passed. ORD-2026-000027 concurrent acceptance consumed physical stock and FIFO allocations once; repeat-order mobile mismatch denied. Repeat-order catalogue/availability path passed. Broader unavailable/repriced cart and media-upload acceptance remain pending.
+
+## Focused stabilisation acceptance — 2026-11-24
+- V Existing review database littora_print_test on 127.0.0.1:13323 backed up before additive reconciliation. scripts/stabilise-local-review.cjs checks the data directory, imports only missing rehearsed tables/columns, expands enums without removing values, widens excerpt/counter storage, verifies required columns/types/indexes/relationships and refuses unresolved 013 candidates. Existing IDs/rows, nullable unknowns, compatible signed local identifiers/order fields and original financial evidence retained. Repeating the procedure required no further additive repairs.
+- V Local ledger now contains 44 active migration filenames with local_migration_effect_reviews checksum/effect evidence. Existing ledger dates retained. These are reviewed current effects, not proof of historical execution, and are not production-baseline approval. Rehearsed target: database/reviewed-upgrade/rehearsal.json. Existing local nullable/image-order differences are deliberately preserved; production fingerprint gate remains strict.
+- V Shopping UI now calls POST /api/public/cart/quote; quote signature and expected total are submitted to checkout. Search/product/cart routes remain connected. Shared server pricing ignores client prices, applies tier/promotion/coupon rules and current configured delivery charges; checkout recalculates and refuses stale/tampered totals. Variant price validation and promotion revalidation occur during the order transaction.
+- V scripts/test-shopping-journey.cjs final fixture Journey 1108a24b: accepted ORD-2026-000034, cancelled ORD-2026-000035. Two units at current discounted 400 => paid snapshot 800/FIFO cost 200. Concurrent identical website submissions returned one order; reserved units blocked POS oversell; concurrent acceptance deducted once; concurrent linked return refunded 400 once and restored physical stock to 3; concurrent cancellation released holds without adding physical stock. Synthetic delivery zone: first/pack fee 600+100 => 700 for two packs, quote total reconciled. This verifies existing pack-based delivery rules; requested kg/300g rate functionality remains outside this focused batch and incomplete.
+- V Credit regression ORD-2026-000032: repayment/reversal concurrent requests changed debt once and collected recognition netted zero. Warranty regression REL-163e6f28 / ORD-2026-000033 passed original snapshot preservation, activation retry and serial validation. Backend suite: 76 passed/0 failed. Both frontend builds passed after quote UI integration. No later frontend edits. No production connection or real external courier/WhatsApp submissions; review launcher blocks outbound integrations.
+- R Browser journey, keyboard/touch and receipt appearance remain unverified under the existing browser automation restriction. API integration and successful builds do not establish visual acceptance.
+
+Review walkthrough: open http://127.0.0.1:15223/shop and search Journey 1108a24b; choose Test pack, add to cart, choose pickup or the named synthetic delivery zone and inspect the server quote. Use a new synthetic order for live acceptance/cancellation. In POS http://127.0.0.1:15222/orders inspect ORD-2026-000034 (accepted/partially returned) and ORD-2026-000035 (cancelled). The original bill records unit price 400, paid amount 800, FIFO cost 200; linked refund is 400. Physical test stock is 3. Cost display requires owner/admin. Check existing warranty bill ORD-2026-000033 and receipt/label settings separately. Credentials remain private in ignored .print-test/review-login.json.
+
+Reproduce local setup from the original folder: ensure isolated MySQL on port 13323, run node scripts/rehearse-schema-upgrade.cjs C:\Users\User\Downloads\littora-production-schema.json to reconstruct fresh isolated reference schemas, then node scripts/stabilise-local-review.cjs to reconcile only littora_print_test while backing it up. Start with & .\scripts\restart-print-review.ps1; website uses $env:LITTORA_REVIEW="1" then npm --prefix website run dev -- --host 127.0.0.1 --port 15223 --strictPort. Rehearsal requires the reviewed export and private local MySQL configuration; never substitute production credentials. Local effect-review records are separate from the production baseline script.
+
+Focused later-commit review set (in addition to pre-existing uncommitted integration dependencies): scripts/stabilise-local-review.cjs, scripts/test-shopping-journey.cjs, backend/src/services/cartQuote.js, backend/src/controllers/publicController.js, backend/src/models/orderModel.js, backend/src/routes/publicRoutes.js, backend/test/phase1.test.cjs, website/src/pages/Checkout.jsx and this checklist. All other existing website integration files/migrations remain dependencies requiring review; do not stage ignored .print-test backups/credentials or uploads.
+
+Production prerequisites unchanged: actual restored-data rehearsal, migration 013/payment evidence, historical costs/credit/courier/purchase reconciliation, pending-order reservation reconciliation and reviewed deployment hooks. Remaining full-scope N items above are not completed by this batch. Pause after this local acceptance handover.
+
+## Owner acceptance and checkpoint candidate — 2026-11-24
+- V Owner reports completing the requested focused localhost walkthrough and that all tested functions passed. Scope: the focused database/shopping-workflow batch handed over with Journey 1108a24b, ORD-2026-000034 accepted/linked return and ORD-2026-000035 cancelled. This is owner-reported acceptance, separate from automated/API evidence; it is not full-project completion, production approval or physical hardware verification.
+- Existing evidence retained: 76 backend tests pass, both builds pass, connected quote/checkout/reservation/acceptance/cancellation/FIFO/linked-return checks and credit/warranty regressions pass. No application code changed while preparing this checkpoint; no builds/tests repeated.
+- Checkpoint candidate: 104 exact paths below, relative to C:\Users\User\BABYSTORE-POS. Includes the previously uncommitted website dependencies, 045–048 migrations, Sharp package/lockfile, warranty/discount/credit corrections, reviewed schema-only upgrade artifacts and generic local reproduction/test scripts. No files staged and no commit created.
+- Static dependency review: no missing relative imports; 44 active migration files with unique numbers; hashes match reviewed rehearsal. 018–021 remain absent active numbers; preserved effects are explicitly renumbered 045–048, not double-applied. Schema-only reviewed artifacts contain definitions/hashes/synthetic evidence, not production rows or private raw export.
+- Excluded and preserved: scripts/start-print-review.cjs and website/vite.config.js (localhost-specific configuration edits); backend/src/services/publicTracking.js and backend/src/services/websiteSitemap.js (unfinished/unwired helper implementations). No included import depends on those excluded helpers. Their intended functionality remains incomplete. Existing ignored credentials, .print-test databases/backups/logs/fixtures, uploads, raw production-schema export and build outputs are excluded.
+- Candidate is an accepted development checkpoint, not a deployable whole-project release. Current configured delivery remains pack-based; kg rates, broader fulfilment/reporting/POS gaps and full cross-module/media/provider acceptance remain open. Historical pending-order holds and historical financial evidence still need reconciliation. Production data rehearsal remains required. Preview needs PUBLIC_URL and WEBSITE_STUDIO_ENABLED at runtime; private configuration is not included.
+- Commit message: Checkpoint accepted shopping workflow and website integration
+
+Exact checkpoint file manifest (do not stage directories broadly):
+<!-- checkpoint-files:start -->
+REQUIREMENT-CHECKLIST.md
+backend/package-lock.json
+backend/package.json
+backend/src/controllers/contentController.js
+backend/src/controllers/insightController.js
+backend/src/controllers/publicController.js
+backend/src/middleware/trackingLimiter.js
+backend/src/middleware/websiteMediaUpload.js
+backend/src/models/catalogAttributesModel.js
+backend/src/models/dailySummaryModel.js
+backend/src/models/inventoryModel.js
+backend/src/models/orderModel.js
+backend/src/models/productModel.js
+backend/src/models/publicModel.js
+backend/src/models/reportModel.js
+backend/src/models/websiteProductModel.js
+backend/src/models/websiteStudioRepository.js
+backend/src/routes/catalogRoutes.js
+backend/src/routes/orderRoutes.js
+backend/src/routes/productRoutes.js
+backend/src/routes/publicRoutes.js
+backend/src/routes/websiteStudioRoutes.js
+backend/src/server.js
+backend/src/services/cartQuote.js
+backend/src/services/catalogAttributes.js
+backend/src/services/publicContent.js
+backend/src/services/stockReservations.js
+backend/src/services/websiteArticles.js
+backend/src/services/websiteImage.js
+backend/src/services/websiteMedia.js
+backend/src/services/websiteStudio.js
+backend/src/utils/catalogSearch.js
+backend/src/utils/socialLinks.js
+backend/src/utils/variantInput.js
+backend/src/utils/warranty.js
+backend/test/catalogAttributes.test.cjs
+backend/test/catalogSearch.test.cjs
+backend/test/phase1.test.cjs
+backend/test/release-inputs.test.cjs
+backend/test/websiteStudio.test.cjs
+database/migrations/045_website_studio.sql
+database/migrations/046_category_filters.sql
+database/migrations/047_website_product_content.sql
+database/migrations/048_website_reservations.sql
+database/reviewed-upgrade/data-preflight.sql
+database/reviewed-upgrade/migration-review.json
+database/reviewed-upgrade/rehearsal.json
+database/reviewed-upgrade/upgrade-schema.sql
+frontend/src/App.jsx
+frontend/src/components/Receipt.jsx
+frontend/src/components/Warranty.jsx
+frontend/src/components/WebsiteArticlesEditor.jsx
+frontend/src/components/WebsiteImageUpload.jsx
+frontend/src/components/WebsiteMediaEditor.jsx
+frontend/src/components/WebsiteSettingsEditor.jsx
+frontend/src/pages/Billing.jsx
+frontend/src/pages/Customers.jsx
+frontend/src/pages/Inventory.jsx
+frontend/src/pages/Orders.jsx
+frontend/src/pages/WebsiteContent.jsx
+frontend/src/pages/WebsiteFilters.jsx
+scripts/baseline-reviewed-schema.cjs
+scripts/rehearse-schema-upgrade.cjs
+scripts/stabilise-local-review.cjs
+scripts/test-shopping-journey.cjs
+shared/mobilePhone.mjs
+shared/motionPolicy.mjs
+shared/websiteContentDefaults.mjs
+shared/websiteOptions.mjs
+website/src/App.jsx
+website/src/api/client.js
+website/src/components/Announcement.jsx
+website/src/components/CartDrawer.jsx
+website/src/components/ChatWidget.jsx
+website/src/components/DepthSurface.jsx
+website/src/components/Footer.jsx
+website/src/components/Header.jsx
+website/src/components/HeroImage.jsx
+website/src/components/HomeSections.jsx
+website/src/components/ImageGallery.jsx
+website/src/components/Layout.jsx
+website/src/components/ManagedHero.jsx
+website/src/components/ManagedMedia.jsx
+website/src/components/ManagedPage.jsx
+website/src/components/PageHero.jsx
+website/src/components/ProductCard.jsx
+website/src/components/PromoBanner.jsx
+website/src/components/SEO.jsx
+website/src/components/SocialIcon.jsx
+website/src/components/StoreMotion.jsx
+website/src/components/WhatsAppButton.jsx
+website/src/components/useDialogFocus.js
+website/src/context/CartContext.jsx
+website/src/context/ContentContext.jsx
+website/src/index.css
+website/src/pages/About.jsx
+website/src/pages/Blog.jsx
+website/src/pages/BlogPost.jsx
+website/src/pages/Checkout.jsx
+website/src/pages/Contact.jsx
+website/src/pages/Home.jsx
+website/src/pages/ProductDetail.jsx
+website/src/pages/Shop.jsx
+website/src/pages/TrackOrder.jsx
+<!-- checkpoint-files:end -->
+
+Manual commands from C:\Users\User\BABYSTORE-POS after reviewing the file list:
+```powershell
+$checkpointText = Get-Content -LiteralPath .\REQUIREMENT-CHECKLIST.md -Raw
+$checkpointBlock = [regex]::Match($checkpointText, "(?s)<!-- checkpoint-files:start -->\r?\n(.*?)\r?\n<!-- checkpoint-files:end -->").Groups[1].Value
+$checkpointFiles = @($checkpointBlock -split "\r?\n" | Where-Object { $_.Trim() })
+if ($checkpointFiles.Count -ne 104) { throw "Unexpected checkpoint file count" }
+git diff --cached --name-only
+# Continue only if the index is empty; otherwise review existing staged work first.
+git add -- $checkpointFiles
+git diff --cached --name-only
+git diff --cached --stat
+git diff --cached --check
+git diff --cached
+# After confirming the staged files exactly match the manifest:
+git commit -m "Checkpoint accepted shopping workflow and website integration"
+```
+No push/deployment instructions are part of this checkpoint. Pause for owner review.

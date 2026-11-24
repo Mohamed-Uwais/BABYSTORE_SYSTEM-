@@ -21,6 +21,8 @@ async function adjustStock(input) {
     const qty=data.count?data.value-before:data.value;
     const after=before+qty;
     if(after<0)throw Error('Adjustment would take stock below zero');
+    const reserved=await require('../services/stockReservations').reserved(connection,variant_id);
+    if(after<reserved)throw Error('Resolve active website reservations before reducing physical stock below reserved stock');
     const [batches]=await connection.query('SELECT id,quantity_remaining,unit_cost FROM stock_batches WHERE variant_id=? AND quantity_remaining>0 ORDER BY received_at,id FOR UPDATE',[variant_id]);
     if(batches.reduce((n,b)=>n+Number(b.quantity_remaining),0)!==before)throw Error('Existing stock lacks matching receipt evidence. Reconcile historical batches before adjusting.');
     const allocations=[];

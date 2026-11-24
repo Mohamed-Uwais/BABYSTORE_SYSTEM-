@@ -18,6 +18,7 @@ const Promotions = lazy(() => import('./pages/Promotions'));
 const Conversations = lazy(() => import('./pages/Conversations'));
 const Quotations = lazy(() => import('./pages/Quotations'));
 const WebsiteContent = lazy(() => import('./pages/WebsiteContent'));
+const WebsiteFilters = lazy(() => import('./pages/WebsiteFilters'));
 const DataHealth = lazy(() => import('./pages/DataHealth'));
 const Expenses = lazy(() => import('./pages/Expenses'));
 import PermissionRoute from './components/PermissionRoute';
@@ -74,6 +75,7 @@ export default function App() {
           <Route path="/customers" element={<PermissionRoute permission="customers"><Customers /></PermissionRoute>} />
           <Route path="/settings" element={<PermissionRoute permission="settings"><Settings /></PermissionRoute>} />
           <Route path="/settings/content" element={<PermissionRoute permission="settings"><WebsiteContent /></PermissionRoute>} />
+          <Route path="/inventory/website-filters" element={<PermissionRoute permission="inventory"><WebsiteFilters /></PermissionRoute>} />
           <Route path="/settings/data-health" element={<PermissionRoute permission="settings"><DataHealth /></PermissionRoute>} />
           <Route path="/reports" element={<PermissionRoute permission="reports"><Reports /></PermissionRoute>} />
           <Route path="/stock-toggle" element={<PermissionRoute permission="inventory"><StockToggle /></PermissionRoute>} />

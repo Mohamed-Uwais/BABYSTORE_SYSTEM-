@@ -212,13 +212,15 @@ export default function Billing() {
           l.variant_id === p.variant_id ? { ...l, quantity: newQty, unit_price: newPrice, active_tier: tier } : l,
         );
       }
-      const basePrice = wholesaleMode && p.wholesale_price ? Number(p.wholesale_price) : Number(p.retail_price);
+      const basePrice = wholesaleMode && p.wholesale_price ? Number(p.wholesale_price) : Number(p.discounted_price ?? p.retail_price);
       const tiers = wholesaleMode ? [] : (p.price_tiers || []);
       return [
         ...prev,
         {
           variant_id: p.variant_id,
           sku: p.sku,
+          warranty_terms: p.warranty_terms,
+          serial_numbers: [],
           variant_label: p.variant_label,
           product_name: p.name || p.product_name,
           unit_price: basePrice,
@@ -379,7 +381,7 @@ export default function Billing() {
           channel: 'pos',
           customer_id: customer?.id || null,
           cashier_id: user?.id || null,
-          items: newLines.map(l => ({ variant_id: l.variant_id, quantity: l.quantity, unit_price: l.unit_price, discount_amount: lineDiscount(l) })),
+          items: newLines.map(l => ({ variant_id: l.variant_id, quantity: l.quantity, unit_price: l.unit_price, discount_amount: lineDiscount(l), serial_numbers:l.serial_numbers||[] })),
           discount_total: promoDiscount + manualDiscount,
           applied_promotions: appliedPromos,
           coupon_code: couponApplied || null,
@@ -840,6 +842,7 @@ export default function Billing() {
         items: validItems.map((l) => ({
           variant_id: l.variant_id,
           quantity: Number(l.quantity),
+          serial_numbers: (l.serial_numbers || []).map(s=>s.trim()).filter(Boolean),
           unit_price: Number(l.unit_price),
           discount_amount: lineDiscount(l),
         })),
@@ -1052,6 +1055,7 @@ export default function Billing() {
                       >
                         <div className="min-w-0 flex-1">
                           {l.isReturn && <span className="text-[10px] font-bold uppercase text-red-500">Return</span>}
+                          {l.warranty_terms && <label className="block text-xs">Warranty serials (one per line)<textarea aria-label="Warranty serial numbers" value={(l.serial_numbers||[]).join('\n')} onChange={e=>setCart(prev=>prev.map(x=>x===l?{...x,serial_numbers:e.target.value.split('\n')}:x))} className="block w-full border rounded" /></label>}
                           <p className={`truncate text-sm font-medium ${l.isReturn ? 'text-red-700 dark:text-red-400' : 'text-slate-900 dark:text-white'}`}>{l.product_name}</p>
                           <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                             {l.variant_label}

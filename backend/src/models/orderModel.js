@@ -118,14 +118,15 @@ async function createOrder(payload, transactionConnection = null) {
     for (const item of items) quantities.set(item.variant_id, (quantities.get(item.variant_id) || 0) + item.quantity);
     for (const item of [...items].sort((a, b) => a.variant_id - b.variant_id)) {
       const [[variant]] = await connection.query(
-        (payload.coupon_code || channel==='pos') ? 'SELECT v.current_stock,v.retail_price,v.cost_price,v.product_id,p.category_id,p.brand_id,v.warranty_terms FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.id = ? FOR UPDATE' : 'SELECT current_stock, retail_price, cost_price, warranty_terms FROM product_variants WHERE id = ? FOR UPDATE',
+        (payload.coupon_code || channel==='pos') ? 'SELECT v.current_stock,v.retail_price,v.cost_price,v.product_id,p.category_id,p.brand_id,v.warranty_terms,v.discount_type,v.discount_value FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.id = ? FOR UPDATE' : 'SELECT current_stock, retail_price, cost_price, warranty_terms, discount_type, discount_value FROM product_variants WHERE id = ? FOR UPDATE',
         [item.variant_id]
       );
       if (!variant) throw new Error(`Variant ${item.variant_id} not found`);
-      if (variant.current_stock < quantities.get(item.variant_id)) {
+      const reserved=await require('../services/stockReservations').reserved(connection,item.variant_id);
+      if (variant.current_stock-reserved < quantities.get(item.variant_id)) {
         throw new Error(`Insufficient stock for variant ${item.variant_id}: have ${variant.current_stock}, need ${item.quantity}`);
       }
-      if (payload.enforce_catalog_price && Number(item.unit_price) !== Number(variant.retail_price)) {
+      if (payload.enforce_catalog_price && Number(item.unit_price) !== require('../utils/variantInput').sellingPrice(variant)) {
         const [[tier]] = await connection.query(
           'SELECT tier_price,min_quantity FROM variant_price_tiers WHERE variant_id=? AND min_quantity<=? ORDER BY min_quantity DESC LIMIT 1',
           [item.variant_id,item.quantity]);
@@ -152,8 +153,9 @@ async function createOrder(payload, transactionConnection = null) {
     let coupon = null;
     let snapshots = null;
     if (channel==='pos'||payload.promotion_result) {
-      const result = channel==='pos' ? await applyPromotions(items,payload.coupon_code) : payload.promotion_result;
+      const result = (channel==='pos'||channel==='website') ? await applyPromotions(items,payload.coupon_code) : payload.promotion_result;
       if(result.couponError || cents(discount_total)<cents(result.totalDiscount)) throw Error('Discount changed. Review the bill before payment.');
+      if(channel==='website'&&cents(discount_total)!==cents(result.totalDiscount))throw Error('Promotion changed. Review the current website quote.');
       coupon=result.appliedPromotions.find(p=>p.promo_type==='coupon_code');
       const manual=cents(discount_total)-cents(result.totalDiscount);
       const lines=items.map((item,index)=>({id:index,line_total:(cents(item.unit_price*item.quantity)-cents(item.discount_amount||0)-result.allocations[index].promotion-result.allocations[index].coupon)/100}));
@@ -310,6 +312,7 @@ async function createOrder(payload, transactionConnection = null) {
       }
     }
 
+    if(!isPOS)await require('../services/stockReservations').reserve(connection,orderId,quantities);
     // --- 9. Log initial status in history ---
     await connection.query(
       'INSERT INTO order_status_history (order_id, status, changed_by, notes) VALUES (?, ?, ?, ?)',
@@ -724,7 +727,8 @@ async function acceptOrder(orderId, acceptedBy) {
       const [[variant]] = await connection.query(
         'SELECT current_stock FROM product_variants WHERE id = ? FOR UPDATE', [item.variant_id]
       );
-      if (!variant || variant.current_stock < item.quantity) {
+      const reserved=await require('../services/stockReservations').reserved(connection,item.variant_id,orderId);
+      if (!variant || variant.current_stock-reserved < item.quantity) {
         throw new Error(`Insufficient stock for variant ${item.variant_id}: have ${variant?.current_stock || 0}, need ${item.quantity}`);
       }
       if(Number(movement.deducted)!==0)throw Error('Partial legacy deduction requires stock reconciliation');
@@ -740,6 +744,7 @@ async function acceptOrder(orderId, acceptedBy) {
       );
     }
 
+    await require('../services/stockReservations').finish(connection,orderId,'consumed');
     await connection.query('UPDATE orders SET status = ? WHERE id = ?', ['confirmed', orderId]);
     await connection.query(
       'INSERT INTO order_status_history (order_id, status, changed_by, notes) VALUES (?, ?, ?, ?)',
@@ -784,6 +789,7 @@ async function rejectOrder(orderId, rejectedBy, rejectionReason) {
       await connection.query('UPDATE product_variants SET current_stock = current_stock + ? WHERE id = ?', [item.quantity, item.variant_id]);
       await connection.query("INSERT INTO stock_movements (variant_id, change_qty, reason, reference_type, reference_id, created_by) VALUES (?, ?, 'refund', 'order', ?, ?)", [item.variant_id, item.quantity, orderId, rejectedBy || null]);
     }
+    await require('../services/stockReservations').finish(connection,orderId,'released');
     await connection.query('UPDATE orders SET status = ? WHERE id = ?', ['cancelled', orderId]);
     await connection.query('INSERT INTO order_status_history (order_id, status, changed_by, notes) VALUES (?, ?, ?, ?)', [orderId, 'cancelled', rejectedBy || null, `Rejected: ${rejectionReason || 'No reason given'}`]);
     await connection.commit();

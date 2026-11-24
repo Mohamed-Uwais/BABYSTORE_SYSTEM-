@@ -56,6 +56,13 @@ async function updateOrderStatus(req, res) {
     if (current && current.status === status) {
       return res.json({ success: true, message: 'Already at this status' });
     }
+    if(!current)return res.status(404).json({message:'Order not found'});
+    if(current.status==='pending'){
+      if(status==='confirmed'){await require('../models/orderModel').acceptOrder(orderId,req.user.id);return res.json({success:true});}
+      if(status==='cancelled'){await require('../models/orderModel').rejectOrder(orderId,req.user.id,notes);return res.json({success:true});}
+      return res.status(400).json({message:'Accept or reject the pending order before advancing fulfilment'});
+    }
+    if(status==='pending')return res.status(400).json({message:'An allocated order cannot be reset to pending'});
     await db.query('UPDATE orders SET status = ? WHERE id = ?', [status, orderId]);
     await db.query(
       'INSERT INTO order_status_history (order_id, status, changed_by, notes) VALUES (?, ?, ?, ?)',

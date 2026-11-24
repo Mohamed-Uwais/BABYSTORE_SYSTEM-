@@ -1,6 +1,6 @@
 const db = require('../config/db');
 const imageModel = require('./productImageModel');
-const {optionalNumber,validateVariant}=require('../utils/variantInput');
+const {optionalNumber,validateVariant,discountType}=require('../utils/variantInput');
 
 function slugify(text) {
   return String(text)
@@ -16,7 +16,7 @@ async function getAllProducts() {
       p.id, p.name, p.description, p.category_id, c.name AS category_name,
       p.brand_id, b.name AS brand_name, p.is_active, p.show_on_website,
       pv.id AS variant_id, pv.sku, pv.barcode, pv.variant_label,
-      pv.retail_price, pv.wholesale_price, pv.cost_price, pv.mrp,
+      pv.retail_price, pv.wholesale_price, pv.cost_price, pv.mrp, pv.discount_type, pv.discount_value,
       pv.current_stock, pv.image_url, pv.low_stock_threshold,
       pv.weight_grams, pv.warranty_terms
     FROM products p
@@ -105,9 +105,9 @@ async function createProductWithVariants({ category_id, brand_id, name, slug, de
           (product_id, sku, barcode, variant_label, image_url, cost_price, wholesale_price,
            retail_price, mrp, discount_type, discount_value, current_stock, low_stock_threshold)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `, [productId, v.sku, v.barcode || null, v.variant_label, v.image_url || null,
+      `, [productId, v.sku, v.barcode || null, v.variant_label || '', v.image_url || null,
           optionalNumber(v.cost_price,'Cost'), v.wholesale_price || 0, Number(v.retail_price), v.mrp || null,
-          v.discount_type || 'none', v.discount_value || 0,
+          discountType(v.discount_type), v.discount_value || 0,
           v.current_stock || 0, v.low_stock_threshold || null]);
       if(warranty)await connection.query('UPDATE product_variants SET warranty_terms=? WHERE id=?',[JSON.stringify(warranty),vResult.insertId]);
 
@@ -158,13 +158,13 @@ async function updateVariant(variantId, {
     UPDATE product_variants
     SET sku = ?, barcode = ?, variant_label = ?, image_url = COALESCE(?, image_url),
         cost_price = CASE WHEN ? THEN cost_price ELSE ? END, wholesale_price = ?, retail_price = ?, mrp = ?, weight_grams = ?,
-        discount_type = ?, discount_value = ?, low_stock_threshold = ?, is_active = ?
+        discount_type = ?, discount_value = ?, low_stock_threshold = ?, is_active = ?,
+        warranty_terms = CASE WHEN ? THEN warranty_terms ELSE ? END
     WHERE id = ?
-  `, [sku, barcode || null, variant_label, image_url || null,
+  `, [sku, barcode || null, variant_label || '', image_url || null,
       cost_price===undefined, optionalNumber(cost_price,'Cost'), wholesale_price || 0, Number(retail_price), mrp || null, optionalNumber(weight_grams,'Weight',{integer:true}),
-      discount_type || 'none', discount_value || 0, low_stock_threshold || null,
-      is_active !== false, variantId]);
-  if(warranty!==undefined)await db.query('UPDATE product_variants SET warranty_terms=? WHERE id=?',[warranty?JSON.stringify(warranty):null,variantId]);
+      discountType(discount_type), discount_value || 0, low_stock_threshold || null,
+      is_active !== false, warranty===undefined, warranty?JSON.stringify(warranty):null, variantId]);
 }
 
 // Variants at or below their effective low-stock threshold (variant override, falling back to product default)

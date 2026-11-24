@@ -1,0 +1,320 @@
+-- REVIEWED SCHEMA-ONLY CANDIDATE. Not a production release approval.
+-- Stop writers, verify backup, snapshot fingerprint and data preflights first.
+-- Do not run full dumps/reset scripts or the generic migration runner on an unbaselined database.
+
+-- Reviewed missing legacy/backend prerequisites. Existing quotation enum/defaults retained.
+ALTER TABLE quotations ADD COLUMN updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP;
+ALTER TABLE store_settings ADD COLUMN wa_notify_confirmed TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN wa_notify_shipped TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN wa_notify_delivered TINYINT(1) NOT NULL DEFAULT 0;
+
+-- 022_receipt_paper.sql SHA256 ee74716ac03b3aac61fbe2064db533f1be39be6ae828bda4c67a8ecabf181424
+ALTER TABLE store_settings
+  ADD COLUMN receipt_paper ENUM('58mm','80mm','A4') NOT NULL DEFAULT '80mm';
+
+
+-- 023_receipt_layout.sql SHA256 ec6f3da7c8f50f78afe1f06e626f62a241d49589097c58965a440ff467beb208
+ALTER TABLE store_settings
+  ADD COLUMN receipt_width_mm SMALLINT UNSIGNED NULL,
+  ADD COLUMN receipt_margin_mm TINYINT UNSIGNED NOT NULL DEFAULT 4,
+  ADD COLUMN receipt_font_px TINYINT UNSIGNED NOT NULL DEFAULT 11,
+  ADD COLUMN receipt_show_logo TINYINT(1) NOT NULL DEFAULT 1;
+
+
+-- 024_print_fields_labels.sql SHA256 6281c1f9067aa3b0a876e72c576e20e2ebf70eb1eb4b96263bf8afad73482803
+ALTER TABLE store_settings
+  ADD COLUMN label_width TINYINT UNSIGNED NOT NULL DEFAULT 60,
+  ADD COLUMN label_height TINYINT UNSIGNED NOT NULL DEFAULT 40,
+  ADD COLUMN label_gap TINYINT UNSIGNED NOT NULL DEFAULT 2,
+  ADD COLUMN label_margin TINYINT UNSIGNED NOT NULL DEFAULT 2,
+  ADD COLUMN label_columns TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  ADD COLUMN label_name TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  ADD COLUMN label_price TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  ADD COLUMN receipt_customer TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  ADD COLUMN receipt_cashier TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  ADD COLUMN receipt_contact TINYINT UNSIGNED NOT NULL DEFAULT 1;
+
+
+-- 025_payment_receipt_snapshots.sql SHA256 c22a545dbda5afb82b71703de73f38f3ab5f2fdcfabb1ad393860d1dbd5db1d8
+ALTER TABLE order_payments ADD COLUMN cash_tendered DECIMAL(10,2) NULL;
+ALTER TABLE orders ADD COLUMN receipt_coupon_code VARCHAR(100) NULL, ADD COLUMN receipt_coupon_amount DECIMAL(10,2) NULL;
+
+
+-- 026_partial_receiving.sql SHA256 65d0510575df219565678e388ec5137a7458bdf6ca0da5a29411aaa8b6ec3112
+ALTER TABLE stock_batches
+  ADD COLUMN purchase_order_item_id INT UNSIGNED NULL,
+  ADD INDEX idx_receipt_line (purchase_order_item_id),
+  ADD CONSTRAINT fk_stock_batch_po_item FOREIGN KEY (purchase_order_item_id) REFERENCES purchase_order_items(id);
+
+
+-- 027_fifo_and_return_evidence.sql SHA256 e9fb3a3a8be47c61ef0a593ed3d8712fee3be0889734e11aa7ec38458b6ac949
+CREATE TABLE sale_batch_allocations (
+  order_item_id INT UNSIGNED NOT NULL,
+  batch_id INT UNSIGNED NOT NULL,
+  quantity INT UNSIGNED NOT NULL,
+  unit_cost DECIMAL(10,2) NOT NULL,
+  returned_qty INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (order_item_id,batch_id),
+  FOREIGN KEY (order_item_id) REFERENCES order_items(id),
+  FOREIGN KEY (batch_id) REFERENCES stock_batches(id)
+);
+ALTER TABLE order_items ADD COLUMN fifo_cost_total DECIMAL(16,2) NULL,
+  ADD COLUMN refund_paid_amount DECIMAL(12,2) NULL;
+ALTER TABLE order_returns ADD COLUMN fifo_cost_total DECIMAL(16,2) NULL;
+CREATE TABLE refund_allocation_reviews (
+  order_id INT UNSIGNED PRIMARY KEY, approved_by INT UNSIGNED NOT NULL,
+  reason VARCHAR(500) NOT NULL, amounts JSON NOT NULL,
+  approved_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(order_id) REFERENCES orders(id), FOREIGN KEY(approved_by) REFERENCES users(id)
+);
+ALTER TABLE order_items ADD COLUMN discount_allocation JSON NULL;
+
+
+-- 028_return_transactions.sql SHA256 65ffe4632c8060b3120fe436d6a8164bbdcc06833a7cdf2436b4caeeaf2441b1
+CREATE TABLE return_transactions (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  submission_key VARCHAR(128) NOT NULL UNIQUE,
+  payload_hash CHAR(64) NOT NULL,
+  original_order_id INT UNSIGNED NOT NULL,
+  replacement_order_id INT UNSIGNED NULL UNIQUE,
+  approved_amount DECIMAL(12,2) NULL, applied_amount DECIMAL(12,2) NULL,
+  residual_method VARCHAR(24) NULL, residual_amount DECIMAL(12,2) NULL,
+  processed_by INT UNSIGNED NOT NULL, result JSON NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(original_order_id) REFERENCES orders(id),
+  FOREIGN KEY(replacement_order_id) REFERENCES orders(id)
+);
+
+
+-- 029_purchase_finance.sql SHA256 47c9feb746f53582b5d8a7f33004b56b5cf155cbe58fddbc8832490c16d9487e
+CREATE TABLE purchase_receipt_charges (
+ id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,purchase_order_id INT UNSIGNED NOT NULL,
+ description VARCHAR(160) NOT NULL,payee VARCHAR(160) NOT NULL,amount DECIMAL(12,2) NOT NULL,
+ allocation JSON NOT NULL,created_by INT UNSIGNED NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(purchase_order_id) REFERENCES purchase_orders(id)
+);
+CREATE TABLE purchase_payments (
+ id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,purchase_order_id INT UNSIGNED NOT NULL,
+ charge_id INT UNSIGNED NULL,amount DECIMAL(12,2) NOT NULL,method VARCHAR(20) NOT NULL,
+ account VARCHAR(100) NOT NULL,paid_by INT UNSIGNED NOT NULL,operator_id INT UNSIGNED NOT NULL,
+ request_key VARCHAR(80) NOT NULL UNIQUE,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(charge_id) REFERENCES purchase_receipt_charges(id),FOREIGN KEY(purchase_order_id) REFERENCES purchase_orders(id)
+);
+CREATE TABLE purchase_invoices (
+ purchase_order_id INT UNSIGNED PRIMARY KEY,mime VARCHAR(32) NOT NULL,content MEDIUMBLOB NOT NULL,
+ uploaded_by INT UNSIGNED NOT NULL,uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(purchase_order_id) REFERENCES purchase_orders(id)
+);
+ALTER TABLE purchase_orders ADD COLUMN finance_tracked TINYINT NOT NULL DEFAULT 0;
+
+
+-- 030_purchase_order_retries.sql SHA256 e9fd2b55c21b99b674a030fdd875e4e3a72ef93ec0717299b511b5e6286c9bb1
+ALTER TABLE purchase_orders ADD COLUMN submission_key VARCHAR(120) NULL UNIQUE, ADD COLUMN submission_hash CHAR(64) NULL;
+
+
+-- 031_purchase_invoice_and_reversals.sql SHA256 f8a716c91284e10411a2af6226cf7894ff33aa1cf89878d2510398a84109329b
+ALTER TABLE purchase_orders
+  ADD COLUMN invoice_reference VARCHAR(100) NULL,
+  ADD COLUMN invoice_date DATE NULL,
+  ADD INDEX purchase_supplier_invoice (supplier_id,invoice_reference);
+CREATE TABLE purchase_payment_reversals (
+  payment_id INT UNSIGNED PRIMARY KEY,
+  reason VARCHAR(500) NOT NULL,
+  reversed_by INT UNSIGNED NOT NULL,
+  reversed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (payment_id) REFERENCES purchase_payments(id),
+  FOREIGN KEY (reversed_by) REFERENCES users(id)
+);
+
+
+-- 032_courier_remittances.sql SHA256 fb0bfe1ecf7e43c12b2593240821ebd5919176d80d36e6fdfd967380accbaf95
+-- Some installations already have these two columns from the manual settlement upgrade.
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='order_deliveries' AND column_name='settled'),'SELECT 1','ALTER TABLE order_deliveries ADD settled BOOLEAN NOT NULL DEFAULT FALSE');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='order_deliveries' AND column_name='settled_at'),'SELECT 1','ALTER TABLE order_deliveries ADD settled_at TIMESTAMP NULL');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+CREATE TABLE courier_remittances (
+ id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ courier_id INT UNSIGNED NOT NULL, amount DECIMAL(12,2) NOT NULL,
+ method VARCHAR(20) NOT NULL, receiving_account VARCHAR(100) NOT NULL, notes VARCHAR(500) NULL,
+ staff_id INT UNSIGNED NOT NULL, request_key VARCHAR(100) NOT NULL UNIQUE, payload_hash CHAR(64) NOT NULL,
+ received_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(courier_id) REFERENCES couriers(id),FOREIGN KEY(staff_id) REFERENCES users(id)
+);
+CREATE TABLE courier_remittance_lines (
+ remittance_id INT UNSIGNED NOT NULL, delivery_id INT UNSIGNED NOT NULL,
+ expected_amount DECIMAL(12,2) NOT NULL, amount DECIMAL(12,2) NOT NULL,
+ PRIMARY KEY(remittance_id,delivery_id), FOREIGN KEY(remittance_id) REFERENCES courier_remittances(id),
+ FOREIGN KEY(delivery_id) REFERENCES order_deliveries(id)
+);
+-- Baseline installations have only the two original customer types.
+SET @ddl = IF((SELECT column_type FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='customers' AND column_name='customer_type') = 'enum(''walk_in'',''loyalty'')','ALTER TABLE customers MODIFY customer_type ENUM(''walk_in'',''loyalty'',''courier'') NOT NULL DEFAULT ''walk_in''','SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+
+-- 033_remittance_reversals.sql SHA256 05a9441e63794e1c7be9520c015b3c6b94a38c4170eda03e5878858831ac2d8b
+CREATE TABLE courier_remittance_reversals (
+ remittance_id INT UNSIGNED PRIMARY KEY,
+ reason VARCHAR(500) NOT NULL,
+ staff_id INT UNSIGNED NOT NULL,
+ reversed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(remittance_id) REFERENCES courier_remittances(id),
+ FOREIGN KEY(staff_id) REFERENCES users(id)
+);
+
+
+-- 034_settlement_accounting.sql SHA256 962ce0c76afa200d6b94c35bc16be93c289bb8b0e3606cf6752fb8f131f006f3
+ALTER TABLE courier_remittances ADD business_receipt_date DATE NULL;
+ALTER TABLE courier_remittance_lines
+ ADD courier_fee DECIMAL(12,2) NOT NULL DEFAULT 0,
+ ADD other_deduction DECIMAL(12,2) NOT NULL DEFAULT 0,
+ ADD deduction_reason VARCHAR(500) NULL,
+ ADD retained_delivery DECIMAL(12,2) NOT NULL DEFAULT 0,
+ ADD fifo_cost_total DECIMAL(14,2) NULL;
+
+
+-- 035_unapplied_receipts.sql SHA256 1239eb9edd03192a680c721de459510fff02697eb50669c7e4fa721c81c20f79
+ALTER TABLE courier_remittances ADD source_remittance_id INT UNSIGNED NULL,
+ ADD CONSTRAINT fk_remittance_source FOREIGN KEY(source_remittance_id) REFERENCES courier_remittances(id);
+
+
+-- 036_credit_receipts.sql SHA256 4003c7140413b5ccb0ce1257c7cf2819ca689f46a040ca992ee2cc0e8bf36db5
+CREATE TABLE credit_receipts (
+ id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ customer_id INT UNSIGNED NOT NULL, order_id INT UNSIGNED NOT NULL,
+ amount DECIMAL(12,2) NOT NULL, method VARCHAR(20) NOT NULL,
+ receiving_account VARCHAR(100) NOT NULL, business_receipt_date DATE NOT NULL,
+ staff_id INT UNSIGNED NOT NULL, notes VARCHAR(255) NULL,
+ request_key VARCHAR(100) NOT NULL UNIQUE,payload_hash CHAR(64) NOT NULL,
+ merchandise_amount DECIMAL(12,2) NOT NULL,merchandise_total DECIMAL(12,2) NOT NULL,
+ fifo_cost_total DECIMAL(14,2) NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(customer_id) REFERENCES customers(id),FOREIGN KEY(order_id) REFERENCES orders(id)
+);
+
+
+-- 037_credit_reversals.sql SHA256 3af7275911893d4924018c8914f5ad7335223eb733a317ead9fb86d53ca2c900
+CREATE TABLE credit_receipt_reversals (
+ receipt_id INT UNSIGNED PRIMARY KEY,
+ reason VARCHAR(500) NOT NULL,staff_id INT UNSIGNED NOT NULL,
+ business_date DATE NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(receipt_id) REFERENCES credit_receipts(id),FOREIGN KEY(staff_id) REFERENCES users(id)
+);
+
+
+-- 038_admin_role.sql SHA256 2ce42c1b49141e9fa8f1b31ea514405928baf8ae74d2881229deaa4675ee0f1f
+-- Preserve existing roles while enabling the explicitly unrestricted administrator role.
+ALTER TABLE users MODIFY role ENUM('owner','cashier','admin') NOT NULL DEFAULT 'cashier';
+
+
+-- 039_stock_adjustment_evidence.sql SHA256 b06a587fb7eea03eb1f3404c67b422dc814b05751c4c091852bd9519f2290810
+CREATE TABLE inventory_adjustments (
+ id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ variant_id INT UNSIGNED NOT NULL,
+ submission_key VARCHAR(100) NOT NULL UNIQUE,
+ request_hash CHAR(64) NOT NULL,
+ change_qty INT NOT NULL,
+ previous_stock INT NOT NULL,
+ resulting_stock INT NOT NULL,
+ reason VARCHAR(500) NOT NULL,
+ batch_allocations JSON NOT NULL,
+ created_by INT UNSIGNED NOT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY (variant_id) REFERENCES product_variants(id),
+ FOREIGN KEY (created_by) REFERENCES users(id)
+);
+
+
+-- 040_unknown_inventory_cost.sql SHA256 bed787fe2663b89b0cab40d9aa77f79b1b8ebb9715fa72e1f6effcdc2be988c1
+-- Preserve existing values: historical zero costs cannot be classified without evidence.
+ALTER TABLE product_variants MODIFY cost_price DECIMAL(10,2) NULL DEFAULT NULL;
+ALTER TABLE stock_batches MODIFY unit_cost DECIMAL(10,2) NULL;
+
+
+-- 041_collection_cost_allocations.sql SHA256 00a75f606736d41a280f9429813c21acce8e6e03de68c3e17fc77768fef040b1
+-- Do not backfill historical recognition with guessed allocations.
+ALTER TABLE credit_receipts ADD COLUMN recognized_fifo_cost DECIMAL(16,2) NULL;
+ALTER TABLE courier_remittance_lines ADD COLUMN recognized_fifo_cost DECIMAL(16,2) NULL;
+
+
+-- 042_product_visibility_prerequisite.sql SHA256 a2020d5e22047db4a469481cc57b0a67b0a0aded81b089ed925c5a8ed8ed7aa8
+-- Some installations added this existing feature manually. Retain their values.
+SET @visibility_ddl = (SELECT IF(COUNT(*)=0,
+ 'ALTER TABLE products ADD COLUMN show_on_website BOOLEAN NOT NULL DEFAULT TRUE',
+ 'SELECT 1') FROM information_schema.columns
+ WHERE table_schema=DATABASE() AND table_name='products' AND column_name='show_on_website');
+PREPARE visibility_statement FROM @visibility_ddl;
+EXECUTE visibility_statement;
+DEALLOCATE PREPARE visibility_statement;
+
+
+-- 043_settlement_deduction_cost.sql SHA256 adb14c96d427b0a5ea8372a7b5dd72c17de1b35267b74c98f96d5148dbb3be58
+-- Preserve unknown historical allocations; new settlement facts capture this at posting.
+ALTER TABLE courier_remittance_lines ADD COLUMN recognized_deduction_cost DECIMAL(16,2) NULL;
+
+
+-- 044_warranty_snapshots.sql SHA256 8cf35bfab5327ce3d43ddda8c4188a0ee49e901d739ac1880aca8ec53adf2b96
+ALTER TABLE product_variants ADD COLUMN warranty_terms JSON NULL;
+ALTER TABLE order_items ADD COLUMN warranty_snapshot JSON NULL,
+ ADD COLUMN warranty_serials JSON NULL, ADD COLUMN warranty_start_date DATE NULL;
+
+
+-- 045_website_studio.sql SHA256 4d93f79efff4838392ff6a25abe59ad86cfb7bfc2dd8815b4e189556cafedbe4
+-- Additive staging migration. Existing website_content remains the published store.
+-- Do not execute against production without approved release and verified backup.
+CREATE TABLE IF NOT EXISTS website_studio_draft (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  document JSON NOT NULL,
+  version INT UNSIGNED NOT NULL DEFAULT 0,
+  updated_by INT UNSIGNED NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS website_studio_revisions (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  document JSON NOT NULL,
+  source_version INT UNSIGNED NOT NULL,
+  action VARCHAR(20) NOT NULL,
+  created_by INT UNSIGNED NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- 046_category_filters.sql SHA256 e73faa9bfeac57a7ede766a963b2fa941cf3ac7b9cc2ebfacb8449fcb423ff55
+-- Additive website metadata. Does not modify products, identifiers or stock.
+CREATE TABLE IF NOT EXISTS website_category_filters (
+  category_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  definitions JSON NOT NULL,
+  version INT UNSIGNED NOT NULL DEFAULT 1,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS website_variant_attributes (
+  variant_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  attribute_values JSON NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+
+-- 047_website_product_content.sql SHA256 7e9edd978d31db275ff515b6269c442010cc22c88cb1e1290e87975746cd351b
+CREATE TABLE IF NOT EXISTS website_product_content (
+  product_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  attribute_values JSON NOT NULL,
+  media JSON NOT NULL,
+  specifications TEXT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT website_product_content_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+
+-- 048_website_reservations.sql SHA256 658371bbb5ff5b003534764263b6f61cd4b62fcae5f4846ed8b5fec2ee38d329
+CREATE TABLE IF NOT EXISTS website_stock_reservations (
+  order_id INT UNSIGNED NOT NULL,
+  variant_id INT UNSIGNED NOT NULL,
+  quantity INT UNSIGNED NOT NULL,
+  state ENUM('active','consumed','released') NOT NULL DEFAULT 'active',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY(order_id,variant_id),
+  KEY reservation_availability(variant_id,state),
+  CONSTRAINT reservation_order FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE,
+  CONSTRAINT reservation_variant FOREIGN KEY(variant_id) REFERENCES product_variants(id)
+) ENGINE=InnoDB;
+
+
