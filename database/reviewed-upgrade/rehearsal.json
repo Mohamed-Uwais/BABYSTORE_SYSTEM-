@@ -2,8 +2,8 @@
   "snapshot_sha256": "6c0d146a01a548cc22273e9eacf0c8a975ba677de2fae839445de3e541e35691",
   "snapshot_tables": 42,
   "databases": {
-    "original": "littora_upgrade_mwu7yhg5_source",
-    "target": "littora_upgrade_mwu7yhg5_target"
+    "original": "littora_upgrade_mwuue8h4_source",
+    "target": "littora_upgrade_mwuue8h4_target"
   },
   "files": [
     {
@@ -224,6 +224,11 @@
     {
       "file": "database/migrations/048_website_reservations.sql",
       "sha256": "658371bbb5ff5b003534764263b6f61cd4b62fcae5f4846ed8b5fec2ee38d329",
+      "rehearsal": "applied successfully to snapshot reconstruction"
+    },
+    {
+      "file": "database/migrations/049_delivery_rates_and_fulfilment.sql",
+      "sha256": "ab4187e71b861fe0a76a38e96636e8553a2cc295764dcbbc246c9b6b7c1de6ee",
       "rehearsal": "applied successfully to snapshot reconstruction"
     },
     {
@@ -3733,13 +3738,13 @@
     "Imported all supplied table definitions into two new isolated schemas; no production rows imported",
     "Compared canonical, full and VPS schema columns, defaults, indexes and foreign keys through local MySQL metadata; imported CREATE statements only",
     "MySQL 8.0 rejects ADD COLUMN IF NOT EXISTS in old migrations",
-    "Applied 022–048 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt",
+    "Applied 022–049 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt",
     "Synthetic pre-upgrade stock, zero costs, settings and richer quotation status preserved; unknown historical allocation fields remain NULL",
     "Confirmed CREATE survives ROLLBACK after a later DDL failure; file-level transaction is not rollback protection",
     "Seeded ambiguous historical store_credit/credit_issued case; baseline 013 is refused pending row-specific review",
     "Blind reapplication of 022 fails as expected; resume must inspect per-effect state",
     "Source reconstruction unchanged; existing localhost review database untouched",
-    "Baseline gates tested: incomplete schema and unresolved 013 refused before ledger creation; 44 verified migration records plus audit hashes committed; idempotent replay and changed-schema refusal passed",
+    "Baseline gates tested: incomplete schema and unresolved 013 refused before ledger creation; 45 verified migration records plus audit hashes committed; idempotent replay and changed-schema refusal passed",
     "Read-only data-preflight SQL syntax/execution verified on synthetic upgraded schema (22 result sets); real production data remains unreviewed"
   ],
   "local_engine": {
@@ -4898,6 +4903,76 @@
       "default_value": null
     },
     {
+      "table_name": "delivery_kg_rates",
+      "column_name": "id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "delivery_kg_rates",
+      "column_name": "zone_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "delivery_kg_rates",
+      "column_name": "courier_id",
+      "column_type": "int unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "delivery_kg_rates",
+      "column_name": "first_kg",
+      "column_type": "decimal(12,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "delivery_kg_rates",
+      "column_name": "additional_kg",
+      "column_type": "decimal(12,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "delivery_kg_rates",
+      "column_name": "packaging_grams",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "delivery_kg_rates",
+      "column_name": "effective_from",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "delivery_kg_rates",
+      "column_name": "effective_to",
+      "column_type": "date",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "delivery_kg_rates",
+      "column_name": "created_by",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "delivery_kg_rates",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
       "table_name": "delivery_weight_tiers",
       "column_name": "id",
       "column_type": "int unsigned",
@@ -5060,6 +5135,62 @@
     },
     {
       "table_name": "expenses",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "fulfilment_events",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "fulfilment_events",
+      "column_name": "order_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "fulfilment_events",
+      "column_name": "previous_status",
+      "column_type": "varchar(30)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "fulfilment_events",
+      "column_name": "status",
+      "column_type": "varchar(30)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "fulfilment_events",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "fulfilment_events",
+      "column_name": "reason",
+      "column_type": "varchar(500)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "fulfilment_events",
+      "column_name": "correction",
+      "column_type": "tinyint(1)",
+      "nullable": "NO",
+      "default_value": "0"
+    },
+    {
+      "table_name": "fulfilment_events",
       "column_name": "created_at",
       "column_type": "timestamp",
       "nullable": "YES",
@@ -5741,6 +5872,20 @@
       "table_name": "orders",
       "column_name": "receipt_coupon_amount",
       "column_type": "decimal(10,2)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "delivery_calculation",
+      "column_type": "json",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "fulfilment_status",
+      "column_type": "varchar(30)",
       "nullable": "YES",
       "default_value": null
     },
@@ -7718,6 +7863,10 @@
       "sha256": "4fefd5bde30e4f21abdff596a28c3f8b0b77745840b497a6939ee4bfd7918ab6"
     },
     {
+      "table": "delivery_kg_rates",
+      "sha256": "f84c74e73d43e9e1f7a0050c7da52836de13f00b1e35aafff9946145303a0f56"
+    },
+    {
       "table": "delivery_weight_tiers",
       "sha256": "f727ed79f2e6f5c8c5198d42aa2845f4de718b556861e19104739c05f52695c2"
     },
@@ -7732,6 +7881,10 @@
     {
       "table": "expenses",
       "sha256": "fe5df602c304b4dce71938611a39984f78a1755be0e4831c9e3862e9a2b5835d"
+    },
+    {
+      "table": "fulfilment_events",
+      "sha256": "d38ad268144b2c42e8d744203981eaa2247a73253db94b2f4d6407a26bb08810"
     },
     {
       "table": "google_reviews",
@@ -7767,7 +7920,7 @@
     },
     {
       "table": "orders",
-      "sha256": "3f347a0b686171b29357d916e20a710af78069440bf1eca9345e5a9c331cbca6"
+      "sha256": "c1141f012ad88b769cb9b229e3df920cf1af248672142c8d63d068e0429b9110"
     },
     {
       "table": "product_images",

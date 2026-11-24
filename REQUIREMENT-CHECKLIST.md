@@ -148,9 +148,9 @@ This checklist records requirement-level acceptance. Partial implementations rem
 ## Settings and delivery rates
 - R Receipt/barcode printing settings.
 - N Central business identity/logo/phones/address/sender/return/social/opening hours/receipt policies/warranty/currency/timezone/permissions acceptance.
-- N Courier/zone first/additional kg rates, effective dates, product/package weights and authorised overrides.
-- N Exactly 300g down, 301g up, minimum 1kg, consistent backend POS/website rule.
-- N Missing-weight attention, separate customer/actual courier charges and saved rate/calculation snapshot.
+- R Courier/zone first/additional kg rates, effective dates, packaging and product weight validation implemented and API-verified. Manual delivery-charge override approval remains outside this batch.
+- V Shared kilogram calculation: remainder <=300g down, >300g up, minimum 1kg, packaging included before rounding. Unit and API boundary checks passed.
+- R Missing weight/rate blocks new delivery quotes; rate/weights/packaging/customer-charge snapshots saved. Actual courier fees remain separate settlement facts. UI acceptance pending.
 
 ## Printing additions
 - V 58mm/80mm/A4 save/reload and preview/copy checks were run in Edge in the printing batch.
@@ -178,7 +178,7 @@ This checklist records requirement-level acceptance. Partial implementations rem
 Restart from C:\Users\User\BABYSTORE-POS using & .\scripts\restart-print-review.ps1.
 
 ## Current verification evidence — 2026-11-24
-- Current backend suite: 67 passed, zero failed. Both POS and website production builds passed after these changes. git diff --check passed. Builds and unit checks are not browser acceptance.
+- Current backend suite: 79 passed, zero failed. Both POS and website builds passed for the kilogram-rate/status batch. Builds and API tests do not establish browser acceptance. Previous counts below are historical evidence.
 - Production-schema review (user-requested priority): all 42 exported tables compared with canonical/full/VPS schemas, 40 active migrations and preserved integration migrations. Synthetic upgrade, source-schema gate, incomplete-schema/data-conflict rejection, 40 evidence-backed baseline records, retry, schema-drift rejection and 22 read-only preflight result sets passed on isolated MySQL 8.0.45. Evidence: database/reviewed-upgrade/rehearsal.json and migration-review.json. No production connection or mutation. Real-data reconciliation and restored-backup rehearsal remain required; discount vocabulary and credit event/reporting defects are now fixed. Wider N items and browser acceptance remain open.
 - Authenticated `.print-test/cashier-boundaries.cjs` passed exact cap, previous-day denial, deterministic equal timestamps, stop-before-exceeding, oversized newest bill, pagination/search/export, direct bill access, scoped older operational history and owner/admin access. Additional product cost redaction, packing total omission and historical analytics denial passed.
 - `.print-test/stock-adjustments.cjs` passed cross-batch removal, cost evidence, concurrent retry, stale count, missing cost, evidenced addition and reconciliation. Latest fixture STOCK-ef8b00db; separate LEGACY/UNKNOWN fixtures share that suffix.
@@ -363,3 +363,86 @@ git diff --cached
 git commit -m "Checkpoint accepted shopping workflow and website integration"
 ```
 No push/deployment instructions are part of this checkpoint. Pause for owner review.
+
+## Kilogram delivery and independent status batch — 2026-11-24
+- Checkpoint 1484320 remains intact; no commit/push/merge/deployment or production access. Existing localhost configuration edits and unrelated helper files retained.
+- V Additive migration 049_delivery_rates_and_fulfilment.sql applied only to isolated review DB after backup. Historical orders retain existing delivery_fee and NULL delivery_calculation/fulfilment_status; no historical weights, dates, payment evidence or costs invented. Legacy completed fulfilment is explicitly review_required; existing trustworthy pending/confirmed/processing/packed/shipped/delivered states are displayed compatibly.
+- V New versioned courier/zone rate records: first kg, extra kg, packaging grams, effective dates, operator. Latest eligible start/version wins; orders retain their actual calculation/rate snapshot. Rates require Settings permission. Missing product weights, zone or effective rate block shipping; zero packaging/rates can be deliberately configured. New orders use kg rates; legacy base/pack fees remain stored but do not price new deliveries.
+- V Shared POS/website backend quote calculates actual variant weights and quantities with packaging, 300g remainder boundary and minimum 1kg. Checkout recalculates under transaction and rejects mismatched charge. Product creation now persists supplied weight; editing still validates it. Product/rate changes do not rewrite sold snapshots/charges.
+- V Separate authoritative operational fields: fulfilment_status with staff/timestamp events; payment_status from original payment and non-reversed credit receipts; settlement_status from courier entitlement/allocated remittance facts. Delivered does not mean customer payment verified or courier settled. Website bank transfers remain verification_required; COD remains awaiting collection/confirmation. Historical reconciliation_required remains explicit. Existing financial/return transaction status is retained separately.
+- V Sequential delivery: Placed → Confirmed → Processing → Packed → Shipped → Delivered. Pickup: Placed → Confirmed → Processing → Packed → Collected. POS persistence initially confirms fulfilment, never packs/completes it. Concurrent next-action retries add one event; arbitrary skips rejected. Owner/admin corrections require reasons and do not alter stock/financial snapshots. Pending acceptance/rejection routes retain original reservation/FIFO transactions.
+- R Orders, packing queue, Deliveries, customer history and website tracking consume shared statuses/timelines. Next-action buttons and correction controls are implemented. Pickup courier assignment rejected in backend and courier/label controls hidden. Warranty activation now uses actual Delivered/Collected fulfilment rather than billing completion. Visual/keyboard acceptance of this batch pending under existing browser restriction.
+- V API fixture KG-55da91a6: ORD-2026-000039 delivered then explicitly corrected to Packed for review; ORD-2026-000040 Collected. Products 1280g/1281g + 20g packaging give 1300g/1301g parcels billed 1kg/2kg at 600/700. Missing weight rejected; changing rate first kg to 900 preserved original order 600. Staff/timestamps, sequential/concurrent transitions, owner corrections, cashier denial, customer history/website/delivery agreement and historical preservation passed. Synthetic cashier credentials never printed/saved.
+- V External COD fixture ORD-2026-000045: courier-specific kg rate 600; 4900 merchandise +600 delivery; partial/full remittance and reversals changed settlement status independently. Delivered with remaining settlement stayed partially_settled. No actual courier request or external message sent; review launcher blocks outbound integrations.
+- V Shopping regression Journey ef91022c / ORD-2026-000041 accepted, ORD-2026-000042 cancelled: authoritative quote, order/acceptance/refund/cancel retries, FIFO and linked-refund checks passed using kg quote. Warranty REL-47b6c9d9 / ORD-2026-000043 passed with collection recorded before activation. Credit ORD-2026-000044 repayment/reversal netted once.
+- V 79 backend tests pass; both builds pass. Fresh schema rehearsal 022–049, 45 evidence-backed baseline records/retry/rejection and 22 preflight result sets passed on isolated MySQL 8.0.45. Reviewed upgrade artifacts refreshed; restored production-data rehearsal still required separately. No tests performed on production.
+
+Review: http://127.0.0.1:15222/settings → delivery tab → Kilogram delivery rates; inspect KG-55da91a6 zone and version history (first 600, later 900; snapshots retain 600). Inventory → KG-55da91a6 variants → weights. Billing → choose zone/courier and weighted variants; missing weights must block delivery quote. Orders → 039/040, packing queue and Deliveries → next actions/corrections. Customers → matching bills. Website http://127.0.0.1:15223/track with order ORD-2026-000039 and synthetic mobile 0778899123; confirm Packed correction and payment/settlement separation. Original delivery total remains 600. ORD-2026-000045 shows Delivered plus Partially settled. Existing private login remains ignored .print-test/review-login.json.
+
+Restart unchanged: & .\scripts\restart-print-review.ps1. Website if stopped: $env:LITTORA_REVIEW="1"; npm --prefix website run dev -- --host 127.0.0.1 --port 15223 --strictPort. No new owner acceptance recorded for this batch; pause for local review. Full-project N items remain open.
+
+## Owner acceptance: kilogram delivery and status checkpoint — 2026-11-24
+- V Owner reports all requested localhost checks passed for this batch: kilogram courier/zone rates, packaging, 300g boundary/minimum kilogram, missing weights, saved charges, independent statuses, sequential timelines/next actions, pickup courier/label exclusions and existing workflow compatibility. Acceptance is owner-reported and scoped to the requested walkthrough; it does not mark the full application complete, approve production migration or verify actual hardware/provider integrations.
+- Checkpoint 1484320 preserved as current HEAD. New candidate is exactly 34 files below; no staging/commit performed. The earlier 104-file manifest belongs to the already-created checkpoint and must not be reused for this batch.
+- Existing verification evidence: 79 backend tests passing; both application builds passing; kilogram/status API integration, accepted shopping/FIFO/linked-return, warranty and credit regressions passing; external COD settlement independence checked; migration 049 isolated rehearsal and 45-migration baseline checks passing. No code changes, tests or builds repeated during this documentation/checkpoint preparation.
+- Candidate includes migration 049, matching schema-only reviewed upgrade/rehearsal artifacts and changed dependency/test files. All 45 migration numbers are unique, hashes match the manifest and relative dependency resolution has no missing files. Historical order charges/evidence remain preserved. Production-data rehearsal and wider checklist gaps remain open.
+- Excluded unchanged from prior scope: scripts/start-print-review.cjs and website/vite.config.js (local-only configuration edits); backend/src/services/publicTracking.js and backend/src/services/websiteSitemap.js (unrelated unfinished helpers). Ignored credentials, .print-test data/backups/logs, raw exports, uploads and generated builds are not candidates. Test scripts read ignored local credentials; no credential values are included. Reviewed JSON artifacts contain schema/hash/synthetic evidence, not private row exports.
+- Commit message: Add kilogram delivery rates and independent fulfilment statuses
+
+Exact file manifest, relative to C:\Users\User\BABYSTORE-POS:
+<!-- delivery-checkpoint-files:start -->
+REQUIREMENT-CHECKLIST.md
+backend/src/controllers/insightController.js
+backend/src/controllers/orderController.js
+backend/src/models/courierModel.js
+backend/src/models/customerModel.js
+backend/src/models/deliveryModel.js
+backend/src/models/orderModel.js
+backend/src/models/productModel.js
+backend/src/models/publicModel.js
+backend/src/routes/deliveryRoutes.js
+backend/src/routes/orderRoutes.js
+backend/src/services/cartQuote.js
+backend/src/services/deliveryQuote.js
+backend/src/services/orderProgress.js
+backend/src/utils/deliveryKg.js
+backend/test/deliveryKg.test.cjs
+backend/test/phase1.test.cjs
+database/migrations/049_delivery_rates_and_fulfilment.sql
+database/reviewed-upgrade/migration-review.json
+database/reviewed-upgrade/rehearsal.json
+database/reviewed-upgrade/upgrade-schema.sql
+frontend/src/components/AppHeader.jsx
+frontend/src/components/DeliveryRates.jsx
+frontend/src/components/OrderProgress.jsx
+frontend/src/pages/Billing.jsx
+frontend/src/pages/Customers.jsx
+frontend/src/pages/Deliveries.jsx
+frontend/src/pages/Orders.jsx
+frontend/src/pages/Settings.jsx
+scripts/rehearse-schema-upgrade.cjs
+scripts/test-delivery-status.cjs
+scripts/test-shopping-journey.cjs
+website/src/pages/Checkout.jsx
+website/src/pages/TrackOrder.jsx
+<!-- delivery-checkpoint-files:end -->
+
+Manual staging/review commands (owner executes):
+```powershell
+Set-Location C:\Users\User\BABYSTORE-POS
+$checkpointHead = git rev-parse --short=7 HEAD
+if ($checkpointHead -ne "1484320") { throw "Checkpoint changed; review the base before staging" }
+if (@(git diff --cached --name-only).Count) { throw "Review existing staged work first" }
+$checkpointText = Get-Content -LiteralPath .\REQUIREMENT-CHECKLIST.md -Raw
+$checkpointBlock = [regex]::Match($checkpointText, "(?s)<!-- delivery-checkpoint-files:start -->\r?\n(.*?)\r?\n<!-- delivery-checkpoint-files:end -->").Groups[1].Value
+$checkpointFiles = @($checkpointBlock -split "\r?\n" | Where-Object { $_.Trim() })
+if ($checkpointFiles.Count -ne 34) { throw "Unexpected checkpoint file count" }
+git add -- $checkpointFiles
+git diff --cached --name-only
+git diff --cached --stat
+git diff --cached --check
+git diff --cached
+# Commit only after confirming the staged contents match the manifest:
+git commit -m "Add kilogram delivery rates and independent fulfilment statuses"
+```
+No push, deployment or production action is part of this checkpoint. Paused for owner review.

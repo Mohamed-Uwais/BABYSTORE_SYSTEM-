@@ -109,6 +109,7 @@ async function createProductWithVariants({ category_id, brand_id, name, slug, de
           optionalNumber(v.cost_price,'Cost'), v.wholesale_price || 0, Number(v.retail_price), v.mrp || null,
           discountType(v.discount_type), v.discount_value || 0,
           v.current_stock || 0, v.low_stock_threshold || null]);
+      if(v.weight_grams!==undefined)await connection.query('UPDATE product_variants SET weight_grams=? WHERE id=?',[optionalNumber(v.weight_grams,'Weight',{integer:true}),vResult.insertId]);
       if(warranty)await connection.query('UPDATE product_variants SET warranty_terms=? WHERE id=?',[JSON.stringify(warranty),vResult.insertId]);
 
       // Opening stock is a real stock event - keep the audit trail complete from day one

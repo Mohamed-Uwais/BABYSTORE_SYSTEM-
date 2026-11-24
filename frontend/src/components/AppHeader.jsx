@@ -24,6 +24,7 @@ export default function AppHeader() {
   const [logoUrl, setLogoUrl] = useState(null);
 
   const [lowStockItems, setLowStockItems] = useState([]);
+  async function advancePacking(order){try{await client.put('/orders/'+order.id+'/fulfilment',{status:order.next_action});setPackingQueue((await client.get('/insights/packing-queue')).data.data)}catch(e){window.alert(e.response?.data?.message||'Cannot advance')}}
   const [packingQueue, setPackingQueue] = useState([]);
   const [pendingCount, setPendingCount] = useState(0);
   const [showLowStock, setShowLowStock] = useState(false);
@@ -269,11 +270,11 @@ export default function AppHeader() {
                           <span className="font-mono">{order.order_number}</span>
                           {order.customer_name && <span className="ml-2 text-slate-500 dark:text-slate-400">· {order.customer_name}</span>}
                         </p>
-                        <p className="text-xs text-slate-400">{formatTimeAgo(order.minutes_ago)} · {order.fulfillment_type?.replace('_', ' ')}</p>
+                        <p className="text-xs text-slate-400">{formatTimeAgo(order.minutes_ago)} · {order.fulfillment_type?.replace('_', ' ')} · Fulfilment: {order.fulfilment_status} · Payment: {order.payment_status} · Courier settlement: {order.settlement_status}</p>
                       </div>
-                      <button onClick={() => markAsPacked(order.id)} disabled={markingPacked === order.id}
+                      <button onClick={() => advancePacking(order)} disabled={markingPacked === order.id}
                         className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50">
-                        {markingPacked === order.id ? '...' : 'Pack'}
+                        {order.next_action?`Next: ${order.next_action}`:'Done'}
                       </button>
                     </div>
                     <div className="mt-1.5 space-y-0.5">

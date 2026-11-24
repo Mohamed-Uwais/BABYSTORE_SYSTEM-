@@ -79,7 +79,8 @@ export default function TrackOrder() {
   };
 
   const statusConfig = order ? (STATUS_CONFIG[order.status] || STATUS_CONFIG.pending) : null;
-  const currentStep = statusConfig?.step ?? 0;
+  const progressSteps=order?.fulfilment_steps||[];
+  const currentStep=progressSteps.indexOf(order?.fulfilment_status);
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -137,7 +138,7 @@ export default function TrackOrder() {
                   <statusConfig.icon className="h-6 w-6" />
                 </div>
                 <div>
-                  <p className={`text-lg font-bold ${statusConfig.color}`}>{statusConfig.label}</p>
+                  <p className={`text-lg font-bold ${statusConfig.color}`}>{order.fulfilment_status||statusConfig.label}</p>
                   <p className="text-sm text-slate-500">Order #{order.order_number}</p>
                 </div>
               </div>
@@ -161,7 +162,7 @@ export default function TrackOrder() {
             {currentStep >= 0 && (
               <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
                 <div className="flex items-center justify-between">
-                  {PROGRESS_STEPS.map((step, i) => (
+                  {progressSteps.map((step, i) => (
                     <div key={step} className="flex flex-1 items-center">
                       <div className="flex flex-col items-center">
                         <div className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-colors ${
@@ -173,7 +174,7 @@ export default function TrackOrder() {
                           i <= currentStep ? 'text-primary-600' : 'text-slate-500'
                         }`}>{step}</span>
                       </div>
-                      {i < PROGRESS_STEPS.length - 1 && (
+                      {i < progressSteps.length - 1 && (
                         <div className={`mx-1 h-0.5 flex-1 rounded ${i < currentStep ? 'bg-primary-400' : 'bg-slate-100'}`} />
                       )}
                     </div>
@@ -183,7 +184,7 @@ export default function TrackOrder() {
             )}
 
             {/* Live courier tracking */}
-            {order.delivery && (
+            {order.fulfillment_type!=='pickup'&&order.delivery && (
               <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold text-slate-900">Delivery Tracking</h3>
@@ -235,7 +236,7 @@ export default function TrackOrder() {
 
             {/* Order details */}
             <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-              <h3 className="text-base font-bold text-slate-900">Order Items</h3>
+              <p>Fulfilment: {order.fulfilment_status} · Payment: {order.payment_status} · Courier settlement: {order.settlement_status}</p><h3 className="text-base font-bold text-slate-900">Order Items</h3>
               <button type="button" disabled={repeating} className="my-3 rounded-xl bg-primary-700 px-4 py-3 font-semibold text-white disabled:opacity-50" onClick={async()=>{
                 setRepeating(true);setRepeatMessage('');
                 try{const response=await api.post('/repeat-order',{order_number:order.order_number,phone:normalizeMobilePhone(phone)});const data=response.data.data;
@@ -283,8 +284,8 @@ export default function TrackOrder() {
                       </div>
                       <div className="pb-4">
                         <p className="text-sm font-medium text-slate-700 capitalize">{h.status.replace(/_/g, ' ')}</p>
-                        {h.notes && <p className="text-xs text-slate-500">{h.notes}</p>}
-                        <p className="text-xs text-slate-500">{new Date(h.created_at).toLocaleString('en-GB')}</p>
+                        {h.reason && <p className="text-xs text-slate-500">{h.reason}</p>}
+                        <p className="text-xs text-slate-500">{new Date(h.created_at).toLocaleString('en-GB')} · {h.staff||'Website/system'}</p>
                       </div>
                     </div>
                   ))}

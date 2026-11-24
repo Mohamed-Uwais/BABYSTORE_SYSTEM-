@@ -88,6 +88,7 @@ export default function Billing() {
   const [zones, setZones] = useState([]);
   const [couriers, setCouriers] = useState([]);
   const [selectedZone, setSelectedZone] = useState('');
+  const [deliveryQuoteError,setDeliveryQuoteError]=useState('');
   const [deliveryFee, setDeliveryFee] = useState(0);
   const [receiverName, setReceiverName] = useState('');
   const [receiverPhone, setReceiverPhone] = useState('');
@@ -510,19 +511,13 @@ export default function Billing() {
   const payments = useMemo(()=>externalCOD ? [{method:'cod',amount:Math.max(0,grandTotal).toFixed(2)}] : draftPayments,[externalCOD,grandTotal,draftPayments]);
   const netTotal = newItemsTotal - applicablePromo - applicableManual + effectiveDeliveryFee - returnTotal;
 
-  async function handleZoneChange(zoneId) {
-    setSelectedZone(zoneId);
-    if (!zoneId) { setDeliveryFee(0); setDeliveryBreakdown(null); return; }
-    try {
-      const totalWeight = cart.reduce((sum, l) => {
-        const prod = products.find(p => p.variant_id === l.variant_id);
-        return sum + (prod?.weight_grams || 0) * l.quantity;
-      }, 0);
-      const r = await client.get(`/delivery/calculate-fee?zone_id=${zoneId}&total_weight_grams=${totalWeight}&total_packs=${totalQty}`);
-      setDeliveryFee(Number(r.data.data.total_fee) || 0);
-      setDeliveryBreakdown(r.data.data);
-    } catch { setDeliveryFee(0); setDeliveryBreakdown(null); }
-  }
+  function handleZoneChange(zoneId){setSelectedZone(zoneId);}
+  useEffect(()=>{
+    if(fulfillment==='pickup'){setDeliveryFee(0);setDeliveryBreakdown(null);setDeliveryQuoteError('');return;}
+    const controller=new AbortController();setDeliveryQuoteError('Checking parcel weight and delivery rate…');
+    client.post('/delivery/quote',{zone_id:selectedZone,courier_id:getSelectedCourier()?.id,items:cart.filter(l=>!l.isReturn).map(l=>({variant_id:l.variant_id,quantity:l.quantity}))},{signal:controller.signal}).then(r=>{if(controller.signal.aborted)return;setDeliveryFee(Number(r.data.data.total_fee));setDeliveryBreakdown(r.data.data);setDeliveryQuoteError('');}).catch(e=>{if(!controller.signal.aborted){setDeliveryQuoteError(e.response?.data?.message||'Cannot calculate delivery');setDeliveryBreakdown(null);}});
+    return()=>controller.abort();
+  },[fulfillment,deliveryMethod,selectedZone,cart]);
 
   const paidSoFar = useMemo(
     () => payments.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0),
@@ -1503,7 +1498,7 @@ export default function Billing() {
                       {zones.length > 0 && (
                         <select value={selectedZone} onChange={e => handleZoneChange(e.target.value)} className={ic}>
                           <option value="">Select delivery zone...</option>
-                          {zones.map(z => <option key={z.id} value={z.id}>{z.zone_name} ({money(z.base_fee)})</option>)}
+                          {zones.map(z => <option key={z.id} value={z.id}>{z.zone_name} </option>)}
                         </select>
                       )}
 
@@ -1511,13 +1506,13 @@ export default function Billing() {
                       <div className="rounded-xl bg-brand-50 px-3 py-2.5 dark:bg-brand-900/10">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap">Delivery Fee</span>
-                          <input type="number" value={deliveryFee || ''} onChange={e => setDeliveryFee(Number(e.target.value) || 0)}
+                          <input readOnly aria-label="Calculated delivery fee" type="number" value={deliveryFee}
                             placeholder="0.00" min="0" step="50"
                             className="w-28 ml-auto rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-right font-mono text-sm outline-none transition focus:border-brand-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white" />
                         </div>
                         {deliveryMethod === 'self_delivery' && deliveryBreakdown && totalQty > 0 && (
                           <p className="mt-1 text-[10px] text-slate-400">
-                            Suggested: Base {money(deliveryBreakdown.base_fee)} (1st pack){totalQty > 1 ? ` + ${totalQty - 1} × ${money(deliveryBreakdown.per_additional_pack_fee)}` : ''} · {totalQty} pack{totalQty > 1 ? 's' : ''}
+                            {deliveryBreakdown.total_grams} g including packaging · {deliveryBreakdown.billable_kg} kg · Rate #{deliveryBreakdown.rate_id}
                           </p>
                         )}
                       </div>
@@ -1528,6 +1523,7 @@ export default function Billing() {
                       <input type="text" placeholder="Delivery address *" value={receiverAddress} onChange={e => setReceiverAddress(e.target.value)} className={ic} />
                       <input type="text" placeholder="Delivery notes (optional)" value={deliveryNotes} onChange={e => setDeliveryNotes(e.target.value)} className={ic} />
 
+                      {fulfillment!=='pickup'&&<p role="status">{deliveryQuoteError||`Parcel ${deliveryBreakdown?.total_grams} g · ${deliveryBreakdown?.billable_kg} billable kg`}</p>}
                       {/* Tracking number for couriers */}
                       {deliveryMethod !== 'self_delivery' && (
                         <div className="flex gap-2">

@@ -11,6 +11,7 @@ async function getCourierByCode(code) {
 }
 
 async function assignDelivery(orderId, data) {
+  const [[order]]=await db.query('SELECT fulfillment_type FROM orders WHERE id=?',[orderId]);if(!order||order.fulfillment_type==='pickup')throw Error('Pickup orders cannot be assigned a courier');
   const { courier_id, tracking_number, receiver_name, receiver_phone, receiver_address } = data;
 
   const [[existing]] = await db.query('SELECT id FROM order_deliveries WHERE order_id = ?', [orderId]);
@@ -68,9 +69,9 @@ async function getTracking(orderId) {
 async function getDeliveryOrders({ status, method, tab = 'active' } = {}) {
   let where = "o.fulfillment_type IN ('self_delivery','courier_delivery')";
   if (tab === 'active') {
-    where += " AND o.status NOT IN ('delivered','cancelled','refunded')";
+    where += " AND COALESCE(o.fulfilment_status,o.status) NOT IN ('delivered','cancelled','refunded')";
   } else {
-    where += " AND o.status = 'delivered'";
+    where += " AND COALESCE(o.fulfilment_status,o.status) = 'delivered'";
   }
   if (status) where += ` AND o.status = ${db.escape(status)}`;
   if (method === 'our_delivery') where += " AND o.fulfillment_type = 'self_delivery'";
@@ -86,11 +87,12 @@ async function getDeliveryOrders({ status, method, tab = 'active' } = {}) {
     LEFT JOIN customers cust ON cust.id = o.customer_id
     LEFT JOIN order_deliveries od ON od.order_id = o.id
     LEFT JOIN couriers c ON c.id = od.courier_id
-    WHERE ${where}
+    WHERE o.fulfillment_type <> 'pickup' AND ${where}
     ORDER BY o.created_at DESC
     LIMIT 200
   `);
 
+  await require('../services/orderProgress').decorate(db,rows);
   for (const row of rows) {
     const [items] = await db.query(
       `SELECT p.name AS product_name, pv.variant_label, oi.quantity

@@ -17,7 +17,7 @@ router.post('/:id/warranty/:itemId',restrictTo('owner','admin'),async(req,res)=>
  const db=require('../config/db'),connection=await db.getConnection();
  try{
   await connection.beginTransaction();
-  const [[item]]=await connection.query('SELECT i.*,o.status,o.fulfillment_type FROM order_items i JOIN orders o ON o.id=i.order_id WHERE i.id=? AND i.order_id=? FOR UPDATE',[req.params.itemId,req.params.id]);
+  const [[item]]=await connection.query('SELECT i.*,o.status,o.fulfilment_status,o.fulfillment_type FROM order_items i JOIN orders o ON o.id=i.order_id WHERE i.id=? AND i.order_id=? FOR UPDATE',[req.params.itemId,req.params.id]);
   if(!item)throw Error('Order item not found');
   const warranty=require('../utils/warranty'),terms=warranty.terms(item.warranty_snapshot);
   if(!terms)throw Error('No original warranty snapshot; historical terms must not be invented');
@@ -26,8 +26,8 @@ router.post('/:id/warranty/:itemId',restrictTo('owner','admin'),async(req,res)=>
   const serials=warranty.serials(req.body.serial_numbers,item.quantity,terms.serial_required);
   const previous=typeof item.warranty_serials==='string'?JSON.parse(item.warranty_serials):item.warranty_serials;
   if(item.warranty_start_date){if(JSON.stringify(previous)!==JSON.stringify(serials))throw Error('Activated warranty serials cannot be overwritten');await connection.commit();return res.json({success:true});}
-  if(terms.start_policy==='delivery'&&item.status!=='delivered')throw Error('Record delivery before activating the warranty');
-  if(terms.start_policy==='collection'&&item.fulfillment_type!=='pickup')throw Error('Collection warranty requires a pickup order');
+  if(terms.start_policy==='delivery'&&(item.fulfilment_status||item.status)!=='delivered')throw Error('Record delivery before activating the warranty');
+  if(terms.start_policy==='collection'&&(item.fulfillment_type!=='pickup'||item.fulfilment_status!=='collected'))throw Error('Record collection before activating a pickup warranty');
   if(['cancelled','refunded','pending'].includes(item.status))throw Error('Order is not eligible for warranty activation');
   const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date());
   await connection.query('UPDATE order_items SET warranty_serials=?,warranty_start_date=? WHERE id=?',[JSON.stringify(serials),date,item.id]);
@@ -63,6 +63,7 @@ router.post('/:id/refund-allocation', restrictTo('owner'), async (req,res,next)=
 router.post('/checkout', orderController.checkout);
 router.post('/return-exchange', requirePermission('refunds'), orderController.returnExchange);
 router.post('/:id/refund', requirePermission('refunds'), orderController.refundOrder);
+router.put('/:id/fulfilment',async(req,res)=>{if(req.body.correction&&!require('../middleware/salesScope').unrestricted(req.user))return res.status(403).json({message:'Owner/admin required for corrections'});try{await require('../services/orderProgress').transition(require('../config/db'),req.params.id,req.body.status,req.user,{reason:req.body.notes,correction:req.body.correction===true});res.json({success:true})}catch(e){res.status(400).json({message:e.message})}});
 router.post('/:id/accept', orderController.acceptOrder);
 router.post('/:id/reject', orderController.rejectOrder);
 router.patch('/:id/adjust-total', restrictTo('owner'), orderController.adjustTotal);

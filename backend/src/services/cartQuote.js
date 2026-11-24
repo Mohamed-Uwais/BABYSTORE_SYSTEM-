@@ -49,12 +49,7 @@ module.exports=async function quoteCart(body,{db,deliveryModel,applyPromotions})
     let calculatedDeliveryFee = 0;
     let delivery_breakdown=null;
     if (fulfillment_type === 'delivery') {
-      let feeResult;
-      if (delivery_zone_id) {
-        feeResult = await deliveryModel.calculateFee({ zone_id: Number(delivery_zone_id), total_weight_grams: 0, total_packs: totalPacks });
-      } else {
-        feeResult = await deliveryModel.calculateSelfDeliveryFee({ total_packs: totalPacks });
-      }
+      const feeResult=await require('./deliveryQuote')(db,{zone_id:delivery_zone_id,items});
       calculatedDeliveryFee = feeResult.total_fee;
       delivery_breakdown=feeResult;
     }

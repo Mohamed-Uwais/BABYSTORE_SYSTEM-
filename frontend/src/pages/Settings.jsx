@@ -1,3 +1,4 @@
+import DeliveryRates from '../components/DeliveryRates';
 import LabelSettings from '../components/LabelSettings';
 import { previewReceipt } from '../components/receiptPrint';
 import { useEffect, useRef, useState } from 'react';
@@ -202,7 +203,7 @@ export default function Settings() {
           </form>
           <WhatsAppNotifications settings={form} onUpdate={setForm} />
           <UserManagement />
-          <DeliveryZones />
+          <p className="mb-3 text-sm">Manage zone names below. Existing base/pack fees and weight surcharges are legacy settings; new delivery orders use the Kilogram delivery rates section.</p><DeliveryZones /><DeliveryRates />
           <WeightTiers />
           <TagsManager />
           <DataManagement />

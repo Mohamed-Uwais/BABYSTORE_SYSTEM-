@@ -118,7 +118,7 @@ async function createOrder(payload, transactionConnection = null) {
     for (const item of items) quantities.set(item.variant_id, (quantities.get(item.variant_id) || 0) + item.quantity);
     for (const item of [...items].sort((a, b) => a.variant_id - b.variant_id)) {
       const [[variant]] = await connection.query(
-        (payload.coupon_code || channel==='pos') ? 'SELECT v.current_stock,v.retail_price,v.cost_price,v.product_id,p.category_id,p.brand_id,v.warranty_terms,v.discount_type,v.discount_value FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.id = ? FOR UPDATE' : 'SELECT current_stock, retail_price, cost_price, warranty_terms, discount_type, discount_value FROM product_variants WHERE id = ? FOR UPDATE',
+        'SELECT v.current_stock,v.retail_price,v.cost_price,v.product_id,p.category_id,p.brand_id,v.warranty_terms,v.discount_type,v.discount_value FROM product_variants v JOIN products p ON p.id=v.product_id WHERE v.id = ? AND v.is_active=1 AND p.is_active=1 FOR UPDATE',
         [item.variant_id]
       );
       if (!variant) throw new Error(`Variant ${item.variant_id} not found`);
@@ -146,6 +146,13 @@ async function createOrder(payload, transactionConnection = null) {
       if(channel!=='pos'||!customer_id||payload.wholesale||!Number.isSafeInteger(redeemed)||redeemed<1000||redeemed>10000||redeemed>subtotal-discount_total)throw Error('Invalid loyalty redemption');
       const [[holder]]=await connection.query('SELECT loyalty_points_balance FROM customers WHERE id=? FOR UPDATE',[customer_id]);
       if(!holder||redeemed>Number(holder.loyalty_points_balance))throw Error('Insufficient points');
+    }
+    let deliveryCalculation=null;
+    if(fulfillment_type&&fulfillment_type!=='pickup'){
+      deliveryCalculation=await require('../services/deliveryQuote')(connection,{zone_id:delivery_zone_id,courier_id:delivery?.courier_id,items});
+      const free=payload.promotion_result?.freeDelivery || (await applyPromotions(items,payload.coupon_code)).freeDelivery;
+      if(Math.round(Number(delivery_fee)*100)!==Math.round((free?0:deliveryCalculation.total_fee)*100))throw Error('Delivery charge changed. Refresh the delivery quote.');
+      deliveryCalculation.customer_charge=Number(delivery_fee);deliveryCalculation.free_delivery=!!free;
     }
     const grand_total = subtotal - discount_total - redeemed + delivery_fee;
 
@@ -179,6 +186,8 @@ async function createOrder(payload, transactionConnection = null) {
     );
     const orderId = orderResult.insertId;
 
+    await connection.query('UPDATE orders SET delivery_calculation=?,fulfilment_status=? WHERE id=?',[deliveryCalculation?JSON.stringify(deliveryCalculation):null,channel==='pos'?'confirmed':'placed',orderId]);
+    await connection.query('INSERT INTO fulfilment_events(order_id,status,staff_id,reason) VALUES(?,?,?,?)',[orderId,channel==='pos'?'confirmed':'placed',cashier_id||null,'Order created']);
     if (coupon) await connection.query('UPDATE orders SET receipt_coupon_code=?,receipt_coupon_amount=? WHERE id=?',[coupon.coupon_code,coupon.discount,orderId]);
 
     // --- 5. Insert order_items; deduct stock only for POS (website/chatbot wait for acceptance) ---
@@ -378,6 +387,7 @@ async function getOrderById(id) {
     item.remaining_refund_cents = item.refund_paid_amount==null && Number(order.discount_total)>0 ? null : Math.max(0,cents(item.refund_paid_amount ?? item.line_total)-refunded);
   }
   const [credits]=await db.query('SELECT original_order_id,replacement_order_id,approved_amount,applied_amount,residual_amount,residual_method FROM return_transactions WHERE original_order_id=? OR replacement_order_id=?',[id,id]);
+  await require('../services/orderProgress').decorate(db,[order]);
   return { ...order, credits, items, payments, delivery: delivery[0] || null, returns };
 }
 
@@ -746,6 +756,8 @@ async function acceptOrder(orderId, acceptedBy) {
 
     await require('../services/stockReservations').finish(connection,orderId,'consumed');
     await connection.query('UPDATE orders SET status = ? WHERE id = ?', ['confirmed', orderId]);
+    await connection.query("UPDATE orders SET fulfilment_status='confirmed' WHERE id=?",[orderId]);
+    await connection.query("INSERT INTO fulfilment_events(order_id,previous_status,status,staff_id) VALUES(?,'placed','confirmed',?)",[orderId,acceptedBy]);
     await connection.query(
       'INSERT INTO order_status_history (order_id, status, changed_by, notes) VALUES (?, ?, ?, ?)',
       [orderId, 'confirmed', acceptedBy || null, 'Order accepted']
@@ -791,6 +803,8 @@ async function rejectOrder(orderId, rejectedBy, rejectionReason) {
     }
     await require('../services/stockReservations').finish(connection,orderId,'released');
     await connection.query('UPDATE orders SET status = ? WHERE id = ?', ['cancelled', orderId]);
+    await connection.query("UPDATE orders SET fulfilment_status='cancelled' WHERE id=?",[orderId]);
+    await connection.query("INSERT INTO fulfilment_events(order_id,previous_status,status,staff_id,reason) VALUES(?,'placed','cancelled',?,?)",[orderId,rejectedBy,rejectionReason||'Order rejected']);
     await connection.query('INSERT INTO order_status_history (order_id, status, changed_by, notes) VALUES (?, ?, ?, ?)', [orderId, 'cancelled', rejectedBy || null, `Rejected: ${rejectionReason || 'No reason given'}`]);
     await connection.commit();
     return { success: true };

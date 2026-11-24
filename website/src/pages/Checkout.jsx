@@ -583,7 +583,7 @@ export default function Checkout() {
                     <SummaryRow label={selectedZone ? `Delivery (${selectedZone.zone_name})` : 'Delivery Fee'} value={promoFreeDelivery ? 'Free 🚚' : (deliveryBreakdown ? formatPrice(deliveryFee) : '—')} />
                     {!promoFreeDelivery && deliveryBreakdown && totalPacks > 1 && (
                       <p className="mt-0.5 text-right text-[10px] text-slate-500">
-                        {formatPrice(deliveryBreakdown.base_fee)} + {totalPacks - 1} × {formatPrice(deliveryBreakdown.per_additional_pack_fee)}
+                        {deliveryBreakdown.total_grams} g including packaging · {deliveryBreakdown.billable_kg} billable kg · rate #{deliveryBreakdown.rate_id}
                       </p>
                     )}
                   </div>

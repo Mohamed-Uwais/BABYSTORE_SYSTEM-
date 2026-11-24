@@ -165,6 +165,8 @@ test('website checkout applies existing promotions and free delivery to the comm
     '../config/db': {getConnection:async()=>({query:async()=>[[{acquired:1}]],release(){}}), query: async sql => {
       if (sql.includes('SELECT pv.retail_price')) return [[{ retail_price: '100.00', discount_type: 'none', discount_value: 0, product_id: 1 }]];
       if (sql.includes('variant_price_tiers')) return [[]];
+      if(sql.includes('FROM delivery_kg_rates'))return [[{id:1,first_kg:350,additional_kg:100,packaging_grams:0}]];
+      if(sql.includes('SELECT weight_grams,sku'))return [[{weight_grams:100,sku:'TEST'}]];
       if (sql.startsWith('SELECT id FROM customers WHERE REPLACE')) return [[]];
       if (sql.includes('INSERT INTO customers')) return [{ insertId: 3 }];
       assert.fail(`Unexpected query: ${sql}`);

@@ -38,6 +38,7 @@ async function getCustomerById(id) {
     FROM orders WHERE customer_id = ? ORDER BY created_at DESC
   `, [id]);
 
+  await require('../services/orderProgress').decorate(db,orders);
   const [ledger] = await db.query(`
     SELECT cl.*, u.full_name AS created_by_name
     FROM customer_ledger cl

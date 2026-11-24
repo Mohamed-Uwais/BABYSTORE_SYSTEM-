@@ -46,28 +46,7 @@ async function getOrderTimeline(req, res) {
 
 async function updateOrderStatus(req, res) {
   try {
-    const { status, notes } = req.body;
-    const orderId = req.params.id;
-    const validStatuses = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'delivered', 'completed', 'cancelled'];
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({ success: false, message: 'Invalid status' });
-    }
-    const [[current]] = await db.query('SELECT status FROM orders WHERE id = ?', [orderId]);
-    if (current && current.status === status) {
-      return res.json({ success: true, message: 'Already at this status' });
-    }
-    if(!current)return res.status(404).json({message:'Order not found'});
-    if(current.status==='pending'){
-      if(status==='confirmed'){await require('../models/orderModel').acceptOrder(orderId,req.user.id);return res.json({success:true});}
-      if(status==='cancelled'){await require('../models/orderModel').rejectOrder(orderId,req.user.id,notes);return res.json({success:true});}
-      return res.status(400).json({message:'Accept or reject the pending order before advancing fulfilment'});
-    }
-    if(status==='pending')return res.status(400).json({message:'An allocated order cannot be reset to pending'});
-    await db.query('UPDATE orders SET status = ? WHERE id = ?', [status, orderId]);
-    await db.query(
-      'INSERT INTO order_status_history (order_id, status, changed_by, notes) VALUES (?, ?, ?, ?)',
-      [orderId, status, req.user?.id || null, notes || null]
-    );
+    await require('../services/orderProgress').transition(db,req.params.id,req.body.status,req.user,{reason:req.body.notes,correction:req.body.correction===true});
     res.json({ success: true });
   } catch (err) { res.status(400).json({ success: false, message: err.message }); }
 }
@@ -86,6 +65,7 @@ async function getPackingQueue(req, res) {
       ORDER BY o.created_at ASC
     `);
 
+    await require('../services/orderProgress').decorate(db,rows);
     for (const order of rows) {
       const [items] = await db.query(
         `SELECT oi.quantity, pv.variant_label, pv.sku, p.name AS product_name

@@ -104,6 +104,7 @@ async function getOrder(req, res) {
 async function listOrders(req, res) {
   try {
     const orders = require('../middleware/salesScope').unrestricted(req.user) ? await orderModel.getAllOrders(req.query) : require('../middleware/salesScope').visibleBills(req.salesBills,req.query);
+    await require('../services/orderProgress').decorate(require('../config/db'),orders);
     res.json({ success: true, data: orders });
   } catch (error) {
     console.error(error);

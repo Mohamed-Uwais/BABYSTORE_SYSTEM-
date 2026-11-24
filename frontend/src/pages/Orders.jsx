@@ -1,3 +1,4 @@
+import OrderProgress from '../components/OrderProgress';
 import {WarrantyDetails} from '../components/Warranty';
 import Receipt from '../components/Receipt';
 import { useEffect, useState, useRef, useCallback } from 'react';
@@ -331,7 +332,7 @@ export default function Orders() {
                   <div className="flex items-center justify-between">
                     <span className="font-mono font-medium text-slate-900 dark:text-white">{o.order_number}</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[o.status] || ''}`}>
-                      {o.status.replace('_', ' ')}
+                      {o.fulfilment_status||o.status.replace('_', ' ')}
                     </span>
                   </div>
                   <div className="mt-1 flex justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -364,7 +365,7 @@ export default function Orders() {
                   <p className="text-xs text-slate-500 dark:text-slate-400">{fmtDate(selectedOrder.created_at)}</p>
                 </div>
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[selectedOrder.status] || ''}`}>
-                  {selectedOrder.status.replace('_', ' ')}
+                  {selectedOrder.fulfilment_status||selectedOrder.status.replace('_', ' ')}
                 </span>
               </div>
 
@@ -473,6 +474,8 @@ export default function Orders() {
                 </div>
               )}
 
+              <OrderProgress order={selectedOrder} actions onChanged={()=>openOrder(selectedOrder.id)}/>
+              {selectedOrder.delivery_calculation&&<p className="text-sm">Saved parcel: {selectedOrder.delivery_calculation.total_grams} g · {selectedOrder.delivery_calculation.billable_kg} kg · Rate #{selectedOrder.delivery_calculation.rate_id} · Charge {money(selectedOrder.delivery_fee)}</p>}
               {/* Courier assignment + shipping label */}
               <div className="flex flex-wrap gap-2">
                 {couriers.length > 0 && (
@@ -610,7 +613,7 @@ export default function Orders() {
         </div>
       </Modal>
 
-      {showLabel && selectedOrder && (
+      {showLabel && selectedOrder && selectedOrder.fulfillment_type!=='pickup' && (
         <ShippingLabel order={selectedOrder} onClose={() => setShowLabel(false)} />
       )}
     </PageWrapper>

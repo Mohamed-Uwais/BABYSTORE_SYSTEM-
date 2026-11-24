@@ -287,6 +287,7 @@ async function trackOrder(orderNumber, phone) {
     SELECT status, created_at FROM order_status_history WHERE order_id = ? ORDER BY created_at DESC
   `, [order.id]);
 
+  await require('../services/orderProgress').decorate(db,[order]);
   return { ...order, items, delivery: delivery[0] || null, history };
 }
 

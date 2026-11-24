@@ -100,7 +100,7 @@ async function main(){
    for(const file of ['018_website_studio.sql','019_category_filters.sql','020_website_product_content.sql','021_website_reservations.sql']){
      const bytes=execFile('git',['show','codex/phase1-integration:database/migrations/'+file],{cwd:root});results.files.push({file:'preserved branch codex/phase1-integration:database/migrations/'+file,sha256:sha(bytes),rehearsal:'reviewed preserved source; selectively integrated as renumbered 045–048'});
    }
-   tests.push('Applied 022–048 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt');
+   tests.push('Applied 022–049 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt');
    const [columns]=await db.query('SELECT TABLE_NAME table_name,COLUMN_NAME column_name,COLUMN_TYPE column_type,IS_NULLABLE nullable,COLUMN_DEFAULT default_value FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=? ORDER BY TABLE_NAME,ORDINAL_POSITION',[target]);
    results.upgraded_columns=columns;
    const [[preserved]]=await db.query("SELECT v.cost_price,v.current_stock,b.unit_cost,i.cost_price_snapshot,i.fifo_cost_total,i.refund_paid_amount,q.status,s.store_name FROM product_variants v JOIN stock_batches b ON b.variant_id=v.id JOIN order_items i ON i.variant_id=v.id JOIN quotations q ON q.id=1 JOIN store_settings s ON s.id=1 WHERE v.id=1");
