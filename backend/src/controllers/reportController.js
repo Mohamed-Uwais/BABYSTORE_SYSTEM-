@@ -67,6 +67,10 @@ async function profitReport(req, res) {
     data.summary.net_margin = data.summary.total_revenue > 0
       ? Math.round(data.summary.net_profit / data.summary.total_revenue * 10000) / 100
       : 0;
+    data.basis='Transaction-based historical view; use Collections for business receipt dates and daily cash';
+    const [[quality]]=await require('../config/db').query(`SELECT COUNT(*) missing FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.created_at>=? AND o.created_at<DATE_ADD(?,INTERVAL 1 DAY) AND i.fifo_cost_total IS NULL`,[from,to]);
+    data.unknown_fifo_items=Number(quality.missing);
+    if(data.unknown_fifo_items){for(const key of ['total_cogs','gross_profit','margin','net_profit','net_margin','transit_cogs'])data.summary[key]=null;for(const row of [...data.orders,...data.dailyTrend,...data.byProduct]){row.cogs=null;row.profit=null;row.margin=null;}data.cost_limitation='This period contains unsupported historical FIFO costs. Complete cost/profit totals remain unresolved; current inventory costs are not substituted.';}
     res.json({ success: true, data });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 }

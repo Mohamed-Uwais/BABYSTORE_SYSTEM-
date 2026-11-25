@@ -2,8 +2,8 @@
   "snapshot_sha256": "6c0d146a01a548cc22273e9eacf0c8a975ba677de2fae839445de3e541e35691",
   "snapshot_tables": 42,
   "databases": {
-    "original": "littora_upgrade_mwuue8h4_source",
-    "target": "littora_upgrade_mwuue8h4_target"
+    "original": "littora_upgrade_mwvn707o_source",
+    "target": "littora_upgrade_mwvn707o_target"
   },
   "files": [
     {
@@ -229,6 +229,11 @@
     {
       "file": "database/migrations/049_delivery_rates_and_fulfilment.sql",
       "sha256": "ab4187e71b861fe0a76a38e96636e8553a2cc295764dcbbc246c9b6b7c1de6ee",
+      "rehearsal": "applied successfully to snapshot reconstruction"
+    },
+    {
+      "file": "database/migrations/050_cash_reconciliation_and_refund_evidence.sql",
+      "sha256": "9543e0427250801523380afeb7509addbcaef669a93399325b38322137e86644",
       "rehearsal": "applied successfully to snapshot reconstruction"
     },
     {
@@ -3738,13 +3743,13 @@
     "Imported all supplied table definitions into two new isolated schemas; no production rows imported",
     "Compared canonical, full and VPS schema columns, defaults, indexes and foreign keys through local MySQL metadata; imported CREATE statements only",
     "MySQL 8.0 rejects ADD COLUMN IF NOT EXISTS in old migrations",
-    "Applied 022–049 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt",
+    "Applied 022–050 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt",
     "Synthetic pre-upgrade stock, zero costs, settings and richer quotation status preserved; unknown historical allocation fields remain NULL",
     "Confirmed CREATE survives ROLLBACK after a later DDL failure; file-level transaction is not rollback protection",
     "Seeded ambiguous historical store_credit/credit_issued case; baseline 013 is refused pending row-specific review",
     "Blind reapplication of 022 fails as expected; resume must inspect per-effect state",
     "Source reconstruction unchanged; existing localhost review database untouched",
-    "Baseline gates tested: incomplete schema and unresolved 013 refused before ledger creation; 45 verified migration records plus audit hashes committed; idempotent replay and changed-schema refusal passed",
+    "Baseline gates tested: incomplete schema and unresolved 013 refused before ledger creation; 46 verified migration records plus audit hashes committed; idempotent replay and changed-schema refusal passed",
     "Read-only data-preflight SQL syntax/execution verified on synthetic upgraded schema (22 result sets); real production data remains unreviewed"
   ],
   "local_engine": {
@@ -4043,6 +4048,125 @@
     },
     {
       "table_name": "brands",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "business_date",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "expected_cash",
+      "column_type": "decimal(14,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "counted_cash",
+      "column_type": "decimal(14,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "variance",
+      "column_type": "decimal(14,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "reason",
+      "column_type": "varchar(500)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "facts_sha256",
+      "column_type": "char(64)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "snapshot",
+      "column_type": "json",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "request_key",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "payload_hash",
+      "column_type": "char(64)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_closings",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "cash_days",
+      "column_name": "business_date",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_days",
+      "column_name": "opening_cash",
+      "column_type": "decimal(14,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_days",
+      "column_name": "reason",
+      "column_type": "varchar(500)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_days",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "cash_days",
       "column_name": "created_at",
       "column_type": "timestamp",
       "nullable": "YES",
@@ -5034,6 +5158,69 @@
       "column_type": "tinyint(1)",
       "nullable": "NO",
       "default_value": "1"
+    },
+    {
+      "table_name": "drawer_movements",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "drawer_movements",
+      "column_name": "business_date",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "drawer_movements",
+      "column_name": "amount",
+      "column_type": "decimal(14,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "drawer_movements",
+      "column_name": "reason",
+      "column_type": "varchar(500)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "drawer_movements",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "drawer_movements",
+      "column_name": "request_key",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "drawer_movements",
+      "column_name": "payload_hash",
+      "column_type": "char(64)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "drawer_movements",
+      "column_name": "reverses_id",
+      "column_type": "bigint unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "drawer_movements",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
     },
     {
       "table_name": "expense_categories",
@@ -6912,6 +7099,139 @@
       "default_value": "CURRENT_TIMESTAMP"
     },
     {
+      "table_name": "refund_payment_evidence",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "return_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "method",
+      "column_type": "varchar(24)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "account",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "business_date",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "amount",
+      "column_type": "decimal(12,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "merchandise_reversal",
+      "column_type": "decimal(12,2)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "fifo_reversal",
+      "column_type": "decimal(14,2)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "evidence",
+      "column_type": "json",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "reason",
+      "column_type": "varchar(500)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "request_key",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "payload_hash",
+      "column_type": "char(64)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_evidence",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "refund_payment_reversals",
+      "column_name": "evidence_id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_reversals",
+      "column_name": "business_date",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_reversals",
+      "column_name": "reason",
+      "column_type": "varchar(500)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_reversals",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "refund_payment_reversals",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
       "table_name": "return_transactions",
       "column_name": "id",
       "column_type": "bigint unsigned",
@@ -7811,6 +8131,14 @@
       "sha256": "da49cd7a34541bb6b0192268b6ab33d13f2713f8511dbe192b3179f211d75b11"
     },
     {
+      "table": "cash_closings",
+      "sha256": "8d52ec0a41b73fd7ce1a1c55c12ec98e933620dcd0f19a5de2896af2822045c2"
+    },
+    {
+      "table": "cash_days",
+      "sha256": "10bb87dc03a24b2e19f5280fe1bca457ae272038725e02a227c3fb81755d3207"
+    },
+    {
       "table": "categories",
       "sha256": "d7dfa58fab72531f443de897f3b91badf3aa118fcd1b8a75ba2c652a70e522dc"
     },
@@ -7873,6 +8201,10 @@
     {
       "table": "delivery_zones",
       "sha256": "fa44177e0781c371a64201038802d0fe9320846b987b55da4338fec00b3b29aa"
+    },
+    {
+      "table": "drawer_movements",
+      "sha256": "6ccc2918c9a3cd98e4b52079925530d07528eb090cccc7898cdc00168f333e97"
     },
     {
       "table": "expense_categories",
@@ -7985,6 +8317,14 @@
     {
       "table": "refund_allocation_reviews",
       "sha256": "32d04fb11a90d9668d0c88316c2f1e38ed2dfe9d7bda6b6166ac54b880a66174"
+    },
+    {
+      "table": "refund_payment_evidence",
+      "sha256": "de72be8db634ef29ea8e94a6f210aef2b3c45cd72498babc24a21a41319e5941"
+    },
+    {
+      "table": "refund_payment_reversals",
+      "sha256": "a389faa11908bf2ecb104026e539d71db53a870ae2840e2e2c0fba80bf4b42ac"
     },
     {
       "table": "return_transactions",

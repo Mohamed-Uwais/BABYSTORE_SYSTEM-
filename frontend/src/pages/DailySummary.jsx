@@ -1,3 +1,4 @@
+import CashDayReport from '../components/CashDayReport';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import client from '../api/client';
@@ -5,7 +6,7 @@ import PageWrapper, { staggerContainer, fadeUp } from '../components/PageWrapper
 
 const PAYMENT_LABELS = { cash: 'Cash', card: 'Card', bank_transfer: 'Bank Transfer', store_credit: 'Store Credit', pay_later: 'Credit (Pay Later)', online_gateway: 'Online', cod: 'COD' };
 
-function money(n) { return `Rs. ${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`; }
+function money(n) { if(n==null)return 'Unresolved';return `Rs. ${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`; }
 
 function StatCard({ label, value, subValue, color = 'brand', change }) {
   const colors = {
@@ -43,15 +44,17 @@ export default function DailySummary() {
     const lines = [
       `*Daily Summary — ${data.date}*`, '',
       `Orders: ${data.sales.total_orders}`,
-      `Revenue: ${money(data.sales.total_revenue)}`,
+      `Collected merchandise: ${money(data.collection?.merchandise_settled)}`,
+      `Collected FIFO profit: ${money(data.collection?.gross_profit)}`,
+      `Transaction revenue (not collections): ${money(data.sales.total_revenue)}`,
       `Avg Order: ${money(data.sales.avg_order_value)}`,
       data.sales.revenue_change !== null ? `Change: ${data.sales.revenue_change >= 0 ? '+' : ''}${data.sales.revenue_change}% vs yesterday` : '',
-      '', '*Payments:*',
+      '', '*Original transaction payment methods (not collections):*',
       ...data.payments.map(p => `  ${PAYMENT_LABELS[p.payment_method] || p.payment_method}: ${money(p.total)}`),
       '', '*Top Items:*',
       ...data.items_sold.slice(0, 5).map(i => `  ${i.qty_sold}x ${i.product_name} (${i.variant_label})`),
       '', `New Customers: ${data.new_customers.length}`,
-      `Refunds: ${data.refunds.count} (${money(data.refunds.total)})`,
+      `Approved returns (settlement evidence separate): ${data.refunds.count} (${money(data.refunds.total)})`,
       `Credit Issued: ${money(data.credit.issued)} | Repaid: ${money(data.credit.repaid)}`,
       `Low Stock Alerts: ${data.stock_alerts.length}`,
     ];
@@ -100,10 +103,19 @@ export default function DailySummary() {
             </div>
           </motion.div>
 
+          <p className="text-sm">{data.collection_basis}. Uncollected credit and customer payments to couriers are excluded from business receipts.</p>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+           <StatCard label="Net business receipts" value={money(data.collection?.business_received)}/>
+           <StatCard label="Merchandise settled" value={money(data.collection?.merchandise_settled)}/>
+           <StatCard label="Collected FIFO gross profit" value={money(data.collection?.gross_profit)}/>
+           <StatCard label="Net after recorded expenses" value={money(data.collection?.net_after_recorded_expenses)}/>
+          </div>
+          <CashDayReport key={date} businessDate={date}/>
+          <h2>Transaction-based operational activity</h2>
           {/* Sales overview */}
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             <StatCard label="Total Orders" value={data.sales.total_orders} subValue={`Yesterday: ${data.sales.yesterday_orders}`} />
-            <StatCard label="Revenue" value={money(data.sales.total_revenue)} change={data.sales.revenue_change} color="emerald" />
+            <StatCard label="Transaction revenue" value={money(data.sales.total_revenue)} change={data.sales.revenue_change} color="emerald" />
             <StatCard label="Avg Order Value" value={money(data.sales.avg_order_value)} color="cyan" />
             <StatCard label="Refunds" value={data.refunds.count} subValue={money(data.refunds.total)} color={data.refunds.count > 0 ? 'red' : 'brand'} />
           </div>

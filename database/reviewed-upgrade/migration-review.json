@@ -263,9 +263,14 @@
       "review": "Website stock holds; selectively integrated from preserved 021. Historical pending orders have no invented reservation backfill."
     },
     {
-      "file": "database/migrations/049_delivery_rates_and_fulfilment.sql",
+        "file": "database/migrations/049_delivery_rates_and_fulfilment.sql",
       "status": "missing-in-production-export",
-      "review": "Additive courier/zone kilogram rate versions, NULL historical order calculation/fulfilment fields and new audited fulfilment events. No historical charges/statuses backfilled."
+        "review": "Additive courier/zone kilogram rate versions, NULL historical order calculation/fulfilment fields and new audited fulfilment events. No historical charges/statuses backfilled."
+      },
+      {
+        "file": "database/migrations/050_cash_reconciliation_and_refund_evidence.sql",
+        "status": "missing-in-production-export",
+        "review": "Additive observed cash openings, append-only movements/closing revisions and refund-disbursement evidence/reversals. No historical cash balances, refund methods, dates or costs invented. Isolated schema rehearsal and 46 evidence-backed baseline records passed; restored production-data rehearsal remains required."
     }
   ],
   "additional_files": [
@@ -341,13 +346,14 @@
   ],
   "local_release_evidence": {
     "date": "2026-11-24",
-    "unit_tests": 79,
+    "unit_tests": 87,
     "frontend_build": "passed",
     "website_build": "passed",
     "warranty_fixture": "REL-5ab0bd0f / ORD-2026-000022",
     "credit_fixture": "ORD-2026-000021",
     "production_data_rehearsal": "required; not performed",
     "website_batch": "Draft isolation/stale write/preview/publish/restore HTTP checks passed; reservation POS oversell and rejection release passed. Acceptance/return/media permissions/concurrency and browser acceptance remain pending.",
-    "delivery_batch": "KG-55da91a6 / ORD-2026-000039, 040; COD 045; schema rehearsal 45 migration evidence rows; restored-data rehearsal still pending"
+    "delivery_batch": "KG-55da91a6 / ORD-2026-000039, 040; COD 045; owner accepted checkpoint 7d1b2df",
+    "collection_cash_batch": "COLLECT-3e6fcee0 / 2026-12-06 / ORD-2026-000062, 063: retained cash, partial FIFO collection, refunds/reversals, audited closing revisions, cross-day movements, owner/admin and cashier restrictions passed over authenticated local HTTP. 87 backend tests and POS build passed; schema rehearsal through 050, 46 baseline records and 22 preflight result sets passed. Visual acceptance and restored production-data rehearsal pending."
   }
 }

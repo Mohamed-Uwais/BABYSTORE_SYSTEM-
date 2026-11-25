@@ -10,7 +10,7 @@ import CollectionReport from '../components/CollectionReport';
 import PageWrapper, { staggerContainer, fadeUp } from '../components/PageWrapper';
 import { useToast } from '../context/ToastContext';
 
-function money(n) { return `Rs. ${Number(n || 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}`; }
+function money(n) { if(n==null)return 'Unresolved';return `Rs. ${Number(n || 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}`; }
 function shortMoney(n) {
   const v = Number(n || 0);
   if (v >= 1000000) return `Rs. ${(v / 1000000).toFixed(1)}M`;
@@ -150,14 +150,15 @@ function ProfitReport() {
   const trend = dailyTrend.map(d => ({
     date: d.date?.slice?.(0, 10) || d.date,
     revenue: Number(d.revenue),
-    cogs: Number(d.cogs),
-    profit: Number(d.revenue) - Number(d.cogs),
+    cogs: d.cogs==null?null:Number(d.cogs),
+    profit: d.cogs==null?null:Number(d.revenue) - Number(d.cogs),
   }));
 
   return (
     <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="space-y-4">
       <DateRange from={from} to={to} setFrom={setFrom} setTo={setTo} onExport={() => exportCSV(byProduct, `profit-${from}-${to}`)} />
 
+      <p>{data.basis}</p>{data.cost_limitation&&<p role="alert" className="text-amber-700">{data.cost_limitation}</p>}
       {/* Net Profit income statement */}
       <motion.div variants={fadeUp} className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="p-4 sm:p-5">
@@ -694,7 +695,7 @@ function SettlementReport() {
     <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="space-y-4">
       <section className="rounded-xl border p-4">
         <button onClick={async()=>{try{const r=await client.get('/settlements/collections');setCollections(r.data.data)}catch(e){toast.error(e.response?.data?.message||'Owner access required')}}}>Load courier and credit collected-sales report</button>
-        <p className="mt-2 text-xs text-slate-500">Credit and courier merchandise collections only. Unknown cost includes receipts without an original recorded collection-cost allocation; historical profit is not inferred. This view does not yet combine counter receipts, refunds or operating expenses.</p>
+        <p className="mt-2 text-xs text-slate-500">Credit and courier merchandise collections only. Unknown cost includes receipts without an original recorded collection-cost allocation; historical profit is not inferred. This allocation subreport excludes counter receipts, refunds and operating expenses; use the Collections tab for unified business receipts and cash reconciliation.</p>
         <p>Reconciled merchandise receipts by business receipt date. Unknown FIFO costs require review.</p>
         {collections && <table className="w-full text-left"><thead><tr><th>Date</th><th>Collected sales</th><th>FIFO cost</th><th>Gross profit</th></tr></thead>
           <tbody>{collections.days.map(d=><tr key={d.date}><td>{d.date}</td><td>{money(d.merchandise_received)}</td><td>{d.fifo_cost==null?'Unknown':money(d.fifo_cost)}</td><td>{d.gross_profit==null?'Unknown':money(d.gross_profit)}</td></tr>)}</tbody></table>}

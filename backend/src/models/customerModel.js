@@ -131,6 +131,8 @@ async function recordCreditRepayment(customerId, amount, notes, createdBy, optio
     const merchandise=Math.max(0,Math.round((Number(order.grand_total)-Number(order.delivery_fee))*100));
     const gross=moneyCents(order.grand_total,'bill total');
     const [initialPayments]=await connection.query('SELECT id,payment_method,amount FROM order_payments WHERE order_id=? ORDER BY id',[order_id]);
+    const [appliedReturns]=await connection.query('SELECT id,applied_amount FROM return_transactions WHERE replacement_order_id=? AND applied_amount>0',[order_id]);
+    for(const applied of appliedReturns)initialPayments.push({id:'return-credit-'+applied.id,payment_method:'return_credit',amount:applied.applied_amount});
     const initialCollections=require('../utils/counterCollections').counterCollections({...order,fifo_cost_total:order.fifo},initialPayments);
     const initialReceived=initialCollections.reduce((n,p)=>n+moneyCents(p.amount,'initial receipt'),0);
     const previous=moneyCents(order.repaid,'prior payments')+initialReceived;

@@ -139,9 +139,9 @@ This checklist records requirement-level acceptance. Partial implementations rem
 - R Sales lists/detail/returns/search/pagination, sales exports, dashboard/chart summaries and customer-scoped older bills use the shared policy; authenticated HTTP checks passed for tested paths. Historical analytics reject cashier requests and packing excludes totals. Complete cross-module permission acceptance remains pending.
 - R Exact original FIFO costs preserved on new sales.
 - R Credit/COD collection report uses business receipt dates and frozen per-receipt FIFO cost allocations for new collections; reversal negates stored amounts. Unknown historical allocation remains unknown.
-- N Unified counter/credit/COD/refund collection report, complete fee economics and historical reconciliation remain incomplete.
-- N Clearly labelled transaction versus collection metrics.
-- N Cash/card/bank receipts, credit issued/repayments by method, refunds, expenses, opening cash, movements, expected/count closing cash, overdue balances and supporting transactions.
+- R Unified counter/credit/COD/refund collection facts, explicit fees/deductions/unapplied receipts and dated reversals implemented and API-tested; UI acceptance and evidence-backed historical reconciliation remain open. See collection/cash batch evidence below.
+- R Transaction versus collection metrics labelled in Reports and Daily Summary; API agreement verified, visual acceptance pending.
+- R Actual cash/card/bank receipts, repayment methods, evidenced refunds, expenses, purchase payments, observed opening, audited movements and expected/count closing revisions implemented. Unknown disbursements/costs/dates remain unresolved. Operational credit/overdue history retained; full UI acceptance pending.
 - N Facts/dimensions, historical attributes, incremental ETL/data quality, time/category drill-down, slice/dice, comparisons, ageing, retention, courier KPIs and refresh time.
 - N Missing-cost visibility and forecasting gated on adequate actual history.
 
@@ -446,3 +446,66 @@ git diff --cached
 git commit -m "Add kilogram delivery rates and independent fulfilment statuses"
 ```
 No push, deployment or production action is part of this checkpoint. Paused for owner review.
+
+## Collection reporting and daily cash reconciliation — local review (2026-11-24)
+- Base checkpoint 7d1b2df retained on main in the original folder. Removed only the confirmed ANSI Git pager log whose root filename began "and independent fulfilment statuses". Excluded review configuration, unfinished publicTracking/websiteSitemap helpers, images and unrelated work preserved. No commit/stage/push/deployment/production access.
+- V Authenticated report facts combine retained counter money, credit receipts/reversals and courier remittance headers once. Allocations recognise merchandise and original FIFO cost proportionally on business dates; reuse of unapplied remittance does not recognise a second receipt. Actual delivery receipts, retained courier delivery, fees, deductions, expenses and purchase payments are separate. Applied return credits are noncash settlement; their backing evidence and penny rounding are checked. New credit allocations include prior return-credit settlement; historical saved allocations are not rewritten.
+- V Refund evidence records actual disbursement/completed noncash settlement only; it never sends money, issues credit or moves stock again. Supports mixed monetary/noncash settlement, active-evidence duplicate protection, original collected fraction/FIFO snapshots and dated reversals. Unsupported discounts/costs/collection evidence remain unresolved. Later collection changes flag the saved refund allocation for reconciliation rather than silently rewriting history. Historical undated facts are listed separately and excluded from dated totals; final profit stays unresolved when selected facts lack evidence.
+- V Observed opening cash, retained cash receipts, actual cash expense/purchase/refund payments and signed drawer movements determine expected closing. Counts and shortage/overage explanations are append-only, staff-attributed revisions. Late facts invalidate the previous closing fingerprint; no balancing transaction is invented. Movement reversals retain original history and use their actual business date. Previous recorded physical count/opening difference is shown without assuming intervening periods reconciled. Cash accounts are explicitly combined; this is not per-device hardware drawer accounting.
+- R Collections and Daily Summary screens expose these facts, supporting cash transactions, return evidence, counts/revisions and unresolved history; transaction-based cards/legacy profit views are labelled separately. Legacy missing FIFO cost is shown unresolved instead of a false complete profit. Browser/keyboard/visual acceptance of these new screens remains pending under the existing browser restriction; API success and builds are not UI acceptance.
+- V Cash write retries retain opaque per-user submission keys across lost responses/reloads, block changed-payload retries and confirm from saved history. Read deduplication already scopes requests by current auth token. Owner/admin report access passes; cashier full collections/cash reads/writes denied without hidden financial data. Existing Asia/Colombo whole-bill cap boundaries (exact cap, oversized newest, equal timestamp tie-break, no skipping, previous day, direct IDs/search/export/pagination) and older operational credit access passed regression.
+- V Migration 050 applied only to guarded localhost littora_print_test:13323 after local backup. Additive tables; no financial historical backfill. Fresh schema-only rehearsal through 050, 46 effect-backed baseline records/retry/rejection and 22 preflight result sets passed. Production-data rehearsal and historical data reconciliation remain mandatory separately; DDL rollback still requires a matched backup/restore strategy.
+- V Final backend suite: 87/87. Final POS build passed. Website source unchanged in this batch; prior successful website build retained, not rerun/claimed new. Authenticated collection/cash fixture COLLECT-3e6fcee0, synthetic business date 2026-12-06, counter ORD-2026-000062, credit ORD-2026-000063, return #35: retained cash tender, duplicate/concurrent refund/repayment/movement/count, partial collections 300 with FIFO cost 60, actual refund 500/FIFO reversal 100, closing revisions and cross-day reversal passed. Closing revisions expected/count 850/840, 950/940, 650/640; each shortage 10 with explanations. Next day reversal +100 leaves original closing unchanged. These future dates are deliberately synthetic, not claims of business receipt today.
+- V Focused regressions: shopping Journey 37e13d33 (055 accepted/056 cancelled), credit reversal bill 054, courier bill 059 partial/unapplied reuse/dependent reversals/business dates and independent settlement status passed. Intermediate failed/stale-service synthetic runs were retained, not deleted to hide failures. Final fixture above passed after restarting only the identified local review API.
+- Pending: owner review of new screens, historical refund-disbursement/discount/FIFO/date/balance evidence and restored production-data rehearsal. Physical scanner/printer/drawer and real courier/WhatsApp remain unverified external dependencies. Wider N items in this checklist remain open; this batch is not full-project acceptance.
+
+Review walkthrough: sign in with the private ignored .print-test/review-login.json at http://127.0.0.1:15222. Reports → Collections, set from/to 2026-12-06; inspect partial receipt sources, evidenced refund, FIFO costs and the undated-history queue. In the cash section inspect three revisions ending expected 650, counted 640, shortage 10 with staff/explanations; do not re-enter the existing opening. Choose 2026-12-07 to inspect the +100 reversal without changing the original day. Open Daily Summary for 2026-12-06 and compare collection totals to Reports; transaction figures are labelled separately. Optional new manual count/movement needs its actual business date and explicit audit explanation. Evidence controls record an existing actual settlement, not a new payout.
+
+Local services: POS/API http://127.0.0.1:15222, website http://127.0.0.1:15223. API restart: & .\scripts\restart-print-review.ps1. Website if stopped: $env:LITTORA_REVIEW="1"; npm --prefix website run dev -- --host 127.0.0.1 --port 15223 --strictPort. Credentials remain private; no values included here. No production instructions or Git actions are authorised by this review handover.
+
+## Owner acceptance: Collections/cash reconciliation — 2026-11-25
+- V Owner reports all requested Collections, closing counts, reversal-date and Daily Summary walkthrough checks passed. Acceptance is scoped to this batch only; historical-data reconciliation, hardware/provider verification, restored production-data rehearsal and wider checklist gaps remain open.
+- Base remains 7d1b2df. Reviewed candidate includes exactly the following 24 files. Excludes scripts/start-print-review.cjs, website/vite.config.js, publicTracking.js, websiteSitemap.js, ignored credentials/data/uploads/builds. Migration 050 and upgrade dependencies included. 87 tests, POS build and local financial/schema evidence above reused without rerun for acceptance documentation.
+<!-- collections-checkpoint-files:start -->
+REQUIREMENT-CHECKLIST.md
+backend/src/controllers/reportController.js
+backend/src/models/collectionModel.js
+backend/src/models/customerModel.js
+backend/src/models/dailySummaryModel.js
+backend/src/routes/reportRoutes.js
+backend/src/utils/counterCollections.js
+backend/src/utils/unifiedCollections.js
+backend/src/models/cashDayModel.js
+backend/src/models/refundEvidenceModel.js
+backend/src/utils/cashReconciliation.js
+backend/test/cashReconciliation.test.cjs
+backend/test/financialSubmission.test.cjs
+database/migrations/050_cash_reconciliation_and_refund_evidence.sql
+database/reviewed-upgrade/migration-review.json
+database/reviewed-upgrade/rehearsal.json
+database/reviewed-upgrade/upgrade-schema.sql
+frontend/src/components/CollectionReport.jsx
+frontend/src/pages/DailySummary.jsx
+frontend/src/pages/Reports.jsx
+frontend/src/components/CashDayReport.jsx
+frontend/src/utils/financialSubmission.mjs
+scripts/rehearse-schema-upgrade.cjs
+scripts/test-collections-cash.cjs
+<!-- collections-checkpoint-files:end -->
+- Commit message: Unify collection reporting and audit daily cash reconciliation
+- A private ignored .print-test/collections-checkpoint.patch freezes this exact candidate before subsequent Inventory/Purchasing edits, including newly created files. It contains source/schema/test changes only, not database records or credentials. Use the patch to stage the accepted checkpoint independently of later working edits; do not git add shared artifacts from the later batch instead.
+Manual commands (owner only; none executed here):
+```powershell
+Set-Location C:\Users\User\BABYSTORE-POS
+if ((git rev-parse --short=7 HEAD) -ne '7d1b2df') { throw 'Review checkpoint base first' }
+if (@(git diff --cached --name-only).Count) { throw 'Review existing staged work first' }
+git apply --cached --check .print-test/collections-checkpoint.patch
+git apply --cached .print-test/collections-checkpoint.patch
+git diff --cached --name-only
+git diff --cached --stat
+git diff --cached --check
+git diff --cached
+# Only after reviewing the exact 24-file manifest above:
+git commit -m "Unify collection reporting and audit daily cash reconciliation"
+```
+No push/deployment action is part of this checkpoint. Inventory/Purchasing work continues separately in the working tree; this acceptance does not cover it.

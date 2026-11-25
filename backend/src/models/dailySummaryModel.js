@@ -2,7 +2,8 @@ const db = require('../config/db');
 const fin = require('./financialEngine');
 
 async function getDailySummary(date) {
-  const dateStr = date || new Date().toISOString().split('T')[0];
+  const dateStr = date || new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date());
+  require('../utils/cashReconciliation').date(dateStr);
   const nextDate = new Date(new Date(dateStr).getTime() + 86400000).toISOString().split('T')[0];
 
   // Yesterday for comparison
@@ -100,7 +101,10 @@ async function getDailySummary(date) {
     ? ((Number(todayStats.total_revenue) - Number(yesterdayStats.total_revenue)) / Number(yesterdayStats.total_revenue) * 100)
     : null;
 
+  const collected=await require('./collectionModel').report({from:dateStr,to:dateStr});
   return {
+    collection:collected.days[0]||{business_received:0,merchandise_settled:0,gross_profit:0,net_after_recorded_expenses:0,reconciliation_entries:0,unknown_cost_entries:0},
+    collection_basis:collected.basis,
     date: dateStr,
     sales: {
       total_orders: todayStats.total_orders,
