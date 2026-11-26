@@ -7,14 +7,14 @@ Write-Host "================================================`n" -ForegroundColor
 # Check if MySQL is running
 Write-Host "[1/3] Checking MySQL connection..." -ForegroundColor Yellow
 try {
-    $connection = New-Object System.Data.SqlClient.SqlConnection
-    node -e "const mysql = require('mysql2/promise'); mysql.createConnection({host:'localhost',user:'root',password:'MU@mhd2836',database:'babystore_db'}).then(conn => {console.log('✓ MySQL Connected'); conn.end()}).catch(e => {console.error('✗ MySQL Connection Failed:',e.message); process.exit(1)})"
+    Push-Location (Join-Path $PSScriptRoot 'backend')
+    try {
+        node -e "require('dotenv').config({quiet:true}); const cfg={host:process.env.DB_HOST,port:process.env.DB_PORT,user:process.env.DB_USER,password:process.env.DB_PASSWORD,database:process.env.DB_NAME}; if(!cfg.host||!cfg.user||!cfg.database){console.error('Private database configuration required');process.exit(1)} require('mysql2/promise').createConnection(cfg).then(c=>c.end()).catch(()=>{console.error('Database connection check failed; inspect private configuration');process.exitCode=1})"
+    } finally { Pop-Location }
+
     if ($LASTEXITCODE -ne 0) {
         Write-Host "ERROR: Cannot connect to MySQL" -ForegroundColor Red
-        Write-Host "Make sure MySQL is running with credentials:" -ForegroundColor Yellow
-        Write-Host "  Host: localhost" -ForegroundColor Yellow
-        Write-Host "  User: root" -ForegroundColor Yellow
-        Write-Host "  Database: babystore_db" -ForegroundColor Yellow
+        Write-Host "Check private backend environment/configuration; values are not logged." -ForegroundColor Yellow
         Read-Host "Press Enter to exit"
         exit
     }
@@ -36,7 +36,7 @@ npm install --silent
 npm start
 "@
 
-$backendProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", $backendStartScript -PassThru -WindowStyle Normal
+$backendProcess = Start-Process powershell -ArgumentList "-NoExit", "-Command", $backendStartScript -PassThru -WindowStyle Hidden
 Write-Host "✓ Backend process started (PID: $($backendProcess.Id))" -ForegroundColor Green
 
 # Wait for backend to start

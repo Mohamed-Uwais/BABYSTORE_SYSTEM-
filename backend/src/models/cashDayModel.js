@@ -1,5 +1,5 @@
 const pool=require('../config/db'),u=require('../utils/cashReconciliation');
-async function read(day,db=pool){u.date(day);const [[opening]]=await db.query('SELECT d.*,u.full_name staff FROM cash_days d LEFT JOIN users u ON u.id=d.staff_id WHERE business_date=?',[day]);
+async function read(day,db=pool){u.date(day);if(db===pool){const c=await pool.getConnection();try{await c.beginTransaction();const result=await read(day,c);await c.commit();return result;}catch(e){await c.rollback();throw e}finally{c.release()}}const [[opening]]=await db.query('SELECT d.*,u.full_name staff FROM cash_days d LEFT JOIN users u ON u.id=d.staff_id WHERE business_date=?',[day]);
  const report=await require('./collectionModel').report({from:day,to:day},db);
  const [movements]=await db.query('SELECT m.*,u.full_name staff FROM drawer_movements m LEFT JOIN users u ON u.id=m.staff_id WHERE business_date=? ORDER BY id',[day]);
  const [closings]=await db.query('SELECT c.id,c.request_key,c.business_date,c.expected_cash,c.counted_cash,c.variance,c.reason,c.staff_id,c.created_at,c.facts_sha256,u.full_name staff FROM cash_closings c LEFT JOIN users u ON u.id=c.staff_id WHERE business_date=? ORDER BY id DESC',[day]);

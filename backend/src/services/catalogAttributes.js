@@ -12,6 +12,7 @@ function definitions(value) {
       if (typeof option !== 'string' || !option.trim() || option.length > 80) fail('Options must be non-empty text of at most 80 characters');
       return option.trim();
     });
+    if(item.key==='pieces_per_pack'&&options.some(option=>!/^[1-9]\d{0,5}$/.test(option)))fail('Pieces per pack options must be positive whole numbers');
     if (new Set(options).size !== options.length) fail('Options must be unique');
     const scope=item.scope || 'variant';
     if(!['product','variant'].includes(scope))fail('Attribute scope must be product or variant');

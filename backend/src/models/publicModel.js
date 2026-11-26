@@ -1,7 +1,7 @@
 const db = require('../config/db');
 const imageModel = require('./productImageModel');
-const sellableStock=alias=>`(${alias}.current_stock-COALESCE((SELECT SUM(hold.quantity) FROM website_stock_reservations hold WHERE hold.variant_id=${alias}.id AND hold.state='active'),0))`;
-const sellingPrice=`(CASE WHEN pv.discount_type='percent' THEN ROUND(pv.retail_price*(1-pv.discount_value/100),2) WHEN pv.discount_type='amount' THEN GREATEST(pv.retail_price-pv.discount_value,0) ELSE pv.retail_price END)`;
+const sellableStock=alias=>`(${alias}.current_stock-COALESCE((SELECT SUM(hold.quantity) FROM website_stock_reservations hold WHERE hold.variant_id=${alias}.id AND hold.state='active'),0)-COALESCE((SELECT SUM(exp.quantity_remaining) FROM stock_batches exp WHERE exp.variant_id=${alias}.id AND exp.expires_on<DATE(UTC_TIMESTAMP()+INTERVAL 330 MINUTE)),0))`;
+const sellingPrice=`(CASE WHEN pv.discount_type IN ('percent','percentage') THEN ROUND(pv.retail_price*(1-pv.discount_value/100),2) WHEN pv.discount_type IN ('amount','fixed') THEN GREATEST(pv.retail_price-pv.discount_value,0) ELSE pv.retail_price END)`;
 
 // Manual visibility is never changed by stock updates. A product can be shown
 // only while at least one active variant is sellable; details retain sold-out
@@ -89,13 +89,13 @@ async function getProducts({ category, brand, minPrice, maxPrice, inStock, onSal
       MIN(pv.discount_type) AS discount_type,
       MIN(pv.discount_value) AS discount_value,
       MAX(CASE
-        WHEN pv.discount_type = 'percent' THEN ROUND(pv.retail_price * (1 - pv.discount_value / 100), 2)
-        WHEN pv.discount_type = 'amount' THEN GREATEST(pv.retail_price - pv.discount_value, 0)
+        WHEN pv.discount_type IN ('percent','percentage') THEN ROUND(pv.retail_price * (1 - pv.discount_value / 100), 2)
+        WHEN pv.discount_type IN ('amount','fixed') THEN GREATEST(pv.retail_price - pv.discount_value, 0)
         ELSE pv.retail_price
       END) AS max_price,
       MIN(CASE
-        WHEN pv.discount_type = 'percent' THEN ROUND(pv.retail_price * (1 - pv.discount_value / 100), 2)
-        WHEN pv.discount_type = 'amount' THEN GREATEST(pv.retail_price - pv.discount_value, 0)
+        WHEN pv.discount_type IN ('percent','percentage') THEN ROUND(pv.retail_price * (1 - pv.discount_value / 100), 2)
+        WHEN pv.discount_type IN ('amount','fixed') THEN GREATEST(pv.retail_price - pv.discount_value, 0)
         ELSE pv.retail_price
       END) AS min_discounted_price,
       ${!compact || sort === 'best_selling' ? `COALESCE((SELECT SUM(oi.quantity) FROM order_items oi
@@ -134,7 +134,7 @@ async function getProducts({ category, brand, minPrice, maxPrice, inStock, onSal
     ) matching WHERE position=1`,[...params,productIds]);
     for(const product of products){
       const row=rows.find(value=>value.product_id===product.id);
-      if(row){Object.assign(product,row);product.on_sale=Number(row.discounted_price)<Number(row.retail_price);product.min_discounted_price=row.discounted_price;}
+      if(row){Object.assign(product,row);product.discount_type=require('../utils/variantInput').discountType(product.discount_type);product.on_sale=Number(row.discounted_price)<Number(row.retail_price);product.min_discounted_price=row.discounted_price;}
     }
   }
   const imgMap = await imageModel.getImagesByProductIds(productIds);
@@ -164,8 +164,8 @@ async function getProductBySlug(slug) {
     SELECT id, variant_label, retail_price, mrp, image_url, ${sellableStock('pv')} AS current_stock,
            discount_type, discount_value,
            CASE
-             WHEN discount_type = 'percent' THEN ROUND(retail_price * (1 - discount_value / 100), 2)
-             WHEN discount_type = 'amount' THEN GREATEST(retail_price - discount_value, 0)
+             WHEN discount_type IN ('percent','percentage') THEN ROUND(retail_price * (1 - discount_value / 100), 2)
+             WHEN discount_type IN ('amount','fixed') THEN GREATEST(retail_price - discount_value, 0)
              ELSE retail_price
            END AS discounted_price,
            CASE WHEN ${sellableStock('pv')} > 0 THEN TRUE ELSE FALSE END AS in_stock,
@@ -189,7 +189,7 @@ async function getProductBySlug(slug) {
     }
   }
   for (const v of variants) {
-    v.price_tiers = tierMap[v.id] || [];
+    v.discount_type=require('../utils/variantInput').discountType(v.discount_type);v.price_tiers = tierMap[v.id] || [];
   }
   const productContent=await require('./websiteProductModel').read(product.id);
   const [attributeRows]=variantIds.length?await db.query('SELECT variant_id,attribute_values FROM website_variant_attributes WHERE variant_id IN (?)',[variantIds]):[[]];

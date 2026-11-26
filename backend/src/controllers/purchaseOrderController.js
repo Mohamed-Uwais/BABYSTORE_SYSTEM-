@@ -75,7 +75,7 @@ async function markShipped(req, res) {
 
 async function markReceived(req, res) {
   try {
-    const po = await poModel.markReceived(req.params.id, { created_by: req.user?.id, preview:req.method === 'POST', targets:req.body?.targets,charges:req.body?.charges });
+    const po = await poModel.markReceived(req.params.id, { created_by: req.user?.id, preview:req.method === 'POST', targets:req.body?.targets,charges:req.body?.charges, exceptions:req.body?.exceptions||{}, reason:req.body?.reason, submission_key:req.get('Idempotency-Key') });
     res.json({ success: true, data: po });
   } catch (error) {
     console.error(error);

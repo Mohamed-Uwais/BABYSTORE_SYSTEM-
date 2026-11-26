@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { protectCheckout, deduplicateReads } from './requestSafety';
+import {installInventorySafety} from '../utils/inventorySubmission.mjs';
 
 const client = axios.create({ baseURL: '/api', timeout: 30000 });
 client.interceptors.request.use(config => {
@@ -23,4 +24,5 @@ protectCheckout(client, /^\/orders\/\d+\/refund$/);
 protectCheckout(client, /^\/settlements\/[^/]+\/settle$/);
 protectCheckout(client, /^\/customers\/\d+\/repayment$/);
 deduplicateReads(client, () => localStorage.getItem('LITTORA_token'));
+installInventorySafety(client,()=>{try{return JSON.parse(atob(localStorage.getItem('LITTORA_token').split('.')[1])).id}catch{return 'anonymous'}});
 export default client;

@@ -69,6 +69,8 @@ async function checkout(req, res) {
       delivery: req.body.delivery || null,
       discount_total: Number(req.body.discount_total) || 0,
       delivery_fee: Number(req.body.delivery_fee) || 0,
+      delivery_override:req.body.delivery_override,
+      allow_delivery_override:['owner','admin'].includes(req.user.role),
       notes: req.body.notes || null,
       redeem_points:req.body.redeem_points, wholesale:req.body.wholesale===true,
       coupon_code: req.body.coupon_code || null,
@@ -125,6 +127,7 @@ async function bestSellers(req, res) {
 
 async function refundOrder(req, res) {
   try {
+    if(typeof req.body.restock!=='boolean'||(!req.body.restock&&!['quarantine','disposed'].includes(req.body.disposition)))return res.status(400).json({message:'Choose saleable restock or an explicit quarantine/disposed return disposition'});
     const key=req.headers['idempotency-key'];
     if(typeof key!=='string'||!/^[-\w]{8,80}$/.test(key))return res.status(400).json({message:'A refund submission key is required'});
     const result = await orderModel.processRefund(
@@ -172,7 +175,7 @@ async function returnExchange(req, res) {
   try {
     const key=req.headers['idempotency-key'];
       if(typeof key!=='string'||!/^[A-Za-z0-9_-]{8,80}$/.test(key))return res.status(400).json({success:false,message:'A return submission key is required'});
-      const result = await orderModel.processExchange({...req.body,submission_key:'return:'+req.user.id+':'+key,enforce_catalog_price:req.user.role!=='owner'&&!req.user.permissions.includes('settings')}, req.user.id);
+      const result = await orderModel.processExchange({...req.body,submission_key:'return:'+req.user.id+':'+key,allow_delivery_override:['owner','admin'].includes(req.user.role),enforce_catalog_price:req.user.role!=='owner'&&!req.user.permissions.includes('settings')}, req.user.id);
     res.json({ success: true, data: result });
   } catch (error) {
     console.error(error);

@@ -117,21 +117,21 @@ async function uploadImage(req, res) {
 
 async function deleteProduct(req, res) {
   try {
-    const result = await productModel.deleteProduct(req.params.id);
+    const result = await productModel.deleteProduct(req.params.id,req.user.id,req.get('Idempotency-Key'));
     res.json({ success: true, message: `Product ${result}`, action: result });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ success: false, message: 'Failed to delete product' });
+    res.status(400).json({ success: false, message: error.message });
   }
 }
 
 async function deleteVariant(req, res) {
   try {
-    const result = await productModel.deleteVariant(req.params.variantId);
+    const result = await productModel.deleteVariant(req.params.variantId,req.user.id,req.get('Idempotency-Key'));
     res.json({ success: true, message: `Variant ${result}`, action: result });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ success: false, message: 'Failed to delete variant' });
+    res.status(400).json({ success: false, message: error.message });
   }
 }
 

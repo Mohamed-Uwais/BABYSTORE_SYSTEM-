@@ -41,3 +41,7 @@ test('unexplained shortage remains outstanding; authorised deduction resolves on
  const approved=allocateSettlement(4800,orders,[{delivery_id:1,amount:4800,other_deduction:75,deduction_reason:'Approved damaged parcel claim'}]);
  assert.equal(approved.lines[0].remaining,25);
 });
+test('approved deduction-only partial allocation has no manufactured cash and retains its outstanding balance',()=>{
+ const plan=allocateSettlement(0,orders,[{delivery_id:1,amount:0,other_deduction:75,deduction_reason:'Approved claim evidence'}]);
+ assert.equal(plan.allocated,0);assert.equal(plan.unapplied,0);assert.equal(plan.lines[0].remaining,4825);assert.equal(plan.lines[0].status,'Partially settled');
+});

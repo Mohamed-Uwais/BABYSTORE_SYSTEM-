@@ -375,3 +375,141 @@ CREATE TABLE cash_closings (
 );
 
 
+-- 051_inventory_receiving_controls.sql SHA256 f2dc2ffdc695d6b50aca5651d17364e7579206afe91e2cca47863a259109449e
+-- Additive operational evidence only. No historical quantities/costs/balances inferred.
+CREATE TABLE inventory_operations (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, operation VARCHAR(40) NOT NULL,
+ request_key VARCHAR(100) NOT NULL UNIQUE, request_hash CHAR(64) NOT NULL,
+ reason VARCHAR(500) NOT NULL, staff_id INT UNSIGNED NOT NULL,
+ evidence JSON NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE inventory_locations (
+ id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100) NOT NULL UNIQUE,
+ is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE TABLE batch_locations (
+ batch_id INT UNSIGNED NOT NULL, location_id INT UNSIGNED NOT NULL,
+ quantity INT UNSIGNED NOT NULL, PRIMARY KEY(batch_id,location_id),
+ FOREIGN KEY(batch_id) REFERENCES stock_batches(id),
+ FOREIGN KEY(location_id) REFERENCES inventory_locations(id)
+);
+CREATE TABLE purchase_receipt_exceptions (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ purchase_order_item_id INT UNSIGNED NOT NULL, operation_id BIGINT UNSIGNED NOT NULL,
+ disposition ENUM('quarantine','shortage') NOT NULL, quantity INT UNSIGNED NOT NULL,
+ quantity_remaining INT UNSIGNED NOT NULL DEFAULT 0, unit_cost DECIMAL(12,2) NULL,
+ FOREIGN KEY(purchase_order_item_id) REFERENCES purchase_order_items(id),
+ FOREIGN KEY(operation_id) REFERENCES inventory_operations(id)
+);
+CREATE TABLE purchase_obligation_adjustments (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, purchase_order_id INT UNSIGNED NOT NULL,
+ amount DECIMAL(12,2) NOT NULL, operation_id BIGINT UNSIGNED NOT NULL,
+ FOREIGN KEY(purchase_order_id) REFERENCES purchase_orders(id),
+ FOREIGN KEY(operation_id) REFERENCES inventory_operations(id)
+);
+CREATE TABLE purchase_late_costs (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, purchase_order_id INT UNSIGNED NOT NULL,
+ charge_id INT UNSIGNED NOT NULL, operation_id BIGINT UNSIGNED NOT NULL,
+ business_date DATE NOT NULL, amount DECIMAL(12,2) NOT NULL,
+ capitalized DECIMAL(12,2) NOT NULL, period_expense DECIMAL(12,2) NOT NULL,
+ FOREIGN KEY(purchase_order_id) REFERENCES purchase_orders(id),
+ FOREIGN KEY(charge_id) REFERENCES purchase_receipt_charges(id),
+ FOREIGN KEY(operation_id) REFERENCES inventory_operations(id)
+);
+
+
+-- 052_release_workflows.sql SHA256 010091ad2d9af0b7b132238d87b00f0b8dc39703547ed27cd1ea6382079c203c
+-- New controls have no inferred historical costs, dates, balances or consent.
+CREATE TABLE operational_settings (
+ id TINYINT UNSIGNED PRIMARY KEY, content JSON NOT NULL, version INT UNSIGNED NOT NULL DEFAULT 1,
+ updated_by INT UNSIGNED NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+CREATE TABLE supplier_variant_references (
+ supplier_id INT UNSIGNED NOT NULL,variant_id INT UNSIGNED NOT NULL,reference VARCHAR(100) NOT NULL,
+ PRIMARY KEY(supplier_id,variant_id),UNIQUE KEY(supplier_id,reference),
+ FOREIGN KEY(supplier_id) REFERENCES suppliers(id),FOREIGN KEY(variant_id) REFERENCES product_variants(id)
+);
+CREATE TABLE customer_message_preferences (
+ customer_id INT UNSIGNED PRIMARY KEY,marketing BOOLEAN NOT NULL DEFAULT FALSE,service_messages BOOLEAN NOT NULL DEFAULT FALSE,
+ unsubscribed BOOLEAN NOT NULL DEFAULT FALSE,version INT UNSIGNED NOT NULL DEFAULT 1,
+ reason VARCHAR(500) NOT NULL,updated_by INT UNSIGNED NOT NULL,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY(customer_id) REFERENCES customers(id)
+);
+CREATE TABLE credit_due_dates (
+ order_id INT UNSIGNED PRIMARY KEY,due_date DATE NOT NULL,reason VARCHAR(500) NOT NULL,
+ updated_by INT UNSIGNED NOT NULL,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY(order_id) REFERENCES orders(id)
+);
+CREATE TABLE message_outbox (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,customer_id INT UNSIGNED NOT NULL,order_id INT UNSIGNED NULL,
+ purpose ENUM('credit','loyalty') NOT NULL,dedupe_key VARCHAR(140) NOT NULL UNIQUE,
+ payload JSON NOT NULL,status ENUM('queued','unavailable','mocked','cancelled','sent','failed') NOT NULL DEFAULT 'queued',
+ provider_reference VARCHAR(200) NULL,error VARCHAR(500) NULL,created_by INT UNSIGNED NULL,
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY(customer_id) REFERENCES customers(id)
+);
+CREATE TABLE shipment_submissions (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,order_id INT UNSIGNED NOT NULL UNIQUE,
+ request_key VARCHAR(100) NOT NULL UNIQUE,payload_hash CHAR(64) NOT NULL,parcel JSON NOT NULL,
+ state ENUM('prepared','unavailable','mocked','submitted','failed','unknown','cancelled') NOT NULL DEFAULT 'prepared',
+ tracking_number VARCHAR(100) NULL,provider_reference VARCHAR(200) NULL,error VARCHAR(500) NULL,
+ staff_id INT UNSIGNED NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY(order_id) REFERENCES orders(id)
+);
+CREATE TABLE unlinked_returns (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,variant_id INT UNSIGNED NOT NULL,quantity INT UNSIGNED NOT NULL,
+ approved_refund DECIMAL(12,2) NOT NULL,method VARCHAR(24) NOT NULL,account VARCHAR(100) NOT NULL,business_date DATE NOT NULL,
+ disposition ENUM('quarantine','disposed') NOT NULL,customer_id INT UNSIGNED NULL,
+ operation_id BIGINT UNSIGNED NOT NULL,FOREIGN KEY(variant_id) REFERENCES product_variants(id),
+ FOREIGN KEY(operation_id) REFERENCES inventory_operations(id)
+);
+CREATE TABLE return_inventory_lots (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,return_id INT UNSIGNED NULL,unlinked_id BIGINT UNSIGNED NULL,
+ variant_id INT UNSIGNED NOT NULL,batch_id INT UNSIGNED NULL,quantity INT UNSIGNED NOT NULL,
+ quantity_remaining INT UNSIGNED NOT NULL,unit_cost DECIMAL(12,2) NULL,received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(return_id) REFERENCES order_returns(id),FOREIGN KEY(unlinked_id) REFERENCES unlinked_returns(id),
+ FOREIGN KEY(batch_id) REFERENCES stock_batches(id),FOREIGN KEY(variant_id) REFERENCES product_variants(id)
+);
+ALTER TABLE order_returns ADD COLUMN disposition VARCHAR(30) NULL;
+ALTER TABLE products MODIFY COLUMN category_id INT UNSIGNED NULL;
+
+
+-- 053_batch_metadata_and_report_refresh.sql SHA256 15c01245d389ef81fe584ae999bf85c2fe2e00021ad581f3fffda6a644df421e
+-- Optional batch facts remain NULL until evidenced; reporting snapshots are derived only.
+ALTER TABLE stock_batches ADD COLUMN batch_reference VARCHAR(100) NULL, ADD COLUMN expires_on DATE NULL;
+ALTER TABLE order_items ADD COLUMN product_snapshot JSON NULL;
+CREATE TABLE report_refreshes (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,staff_id INT UNSIGNED NOT NULL,
+ source_hash CHAR(64) NOT NULL,facts_count INT UNSIGNED NOT NULL,inserted_count INT UNSIGNED NOT NULL,
+ updated_count INT UNSIGNED NOT NULL,retired_count INT UNSIGNED NOT NULL,
+ quality JSON NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE report_fact_snapshots (
+ fact_key VARCHAR(180) PRIMARY KEY,fact_hash CHAR(64) NOT NULL,payload JSON NOT NULL,
+ active BOOLEAN NOT NULL DEFAULT TRUE,refresh_id BIGINT UNSIGNED NOT NULL,
+ FOREIGN KEY(refresh_id) REFERENCES report_refreshes(id)
+);
+CREATE TABLE report_fact_history (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,fact_key VARCHAR(180) NOT NULL,
+ previous_hash CHAR(64) NOT NULL,previous_payload JSON NOT NULL,refresh_id BIGINT UNSIGNED NOT NULL,
+ FOREIGN KEY(refresh_id) REFERENCES report_refreshes(id)
+);
+CREATE TABLE website_collections (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,order_id INT UNSIGNED NOT NULL,
+ amount DECIMAL(12,2) NOT NULL,method VARCHAR(24) NOT NULL,account VARCHAR(100) NOT NULL,
+ reference VARCHAR(100) NOT NULL,business_date DATE NOT NULL,tendered DECIMAL(12,2) NULL,change_given DECIMAL(12,2) NOT NULL DEFAULT 0,
+ merchandise_amount DECIMAL(12,2) NOT NULL,recognized_fifo_cost DECIMAL(14,2) NULL,
+ request_key VARCHAR(100) NOT NULL UNIQUE,payload_hash CHAR(64) NOT NULL,
+ staff_id INT UNSIGNED NOT NULL,reason VARCHAR(500) NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ KEY(order_id,reference),FOREIGN KEY(order_id) REFERENCES orders(id)
+);
+CREATE TABLE website_collection_reversals (
+ collection_id BIGINT UNSIGNED PRIMARY KEY,business_date DATE NOT NULL,reason VARCHAR(500) NOT NULL,
+ staff_id INT UNSIGNED NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(collection_id) REFERENCES website_collections(id)
+);
+
+
+-- 054_receipt_credit_snapshot.sql SHA256 b67c6789eb8615f9830a3d54044b215a14ec9636e4ff2653c88bdd8afc1fef43
+-- Historical balances are deliberately not backfilled from today's customer balance.
+ALTER TABLE orders ADD COLUMN credit_balance_snapshot JSON NULL;

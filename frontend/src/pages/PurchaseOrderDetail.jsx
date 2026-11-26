@@ -1,5 +1,6 @@
 import PurchaseFinance from '../components/PurchaseFinance';
-import { useEffect, useState } from 'react';
+import {PurchaseEvidence} from '../components/PurchasingControls';
+import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import client from '../api/client';
@@ -30,8 +31,10 @@ export default function PurchaseOrderDetail() {
   const [busy, setBusy] = useState(false);
   const [charges,setCharges]=useState([]);
   const [receiveNow,setReceiveNow] = useState({});
+  const [dispositions,setDispositions]=useState({}),[receiptReason,setReceiptReason]=useState('');
+  const receiving=useRef(false);
   const [preview,setPreview] = useState(null);
-  useEffect(()=>setPreview(null),[charges,receiveNow,id]);
+  useEffect(()=>setPreview(null),[charges,receiveNow,dispositions,receiptReason,id]);
   const [transportCharge, setTransportCharge] = useState('0');
   const [costs, setCosts] = useState({});
 
@@ -130,17 +133,19 @@ export default function PurchaseOrderDetail() {
   }
 
   async function doReceive(previewOnly=false) {
+    if(receiving.current)return;receiving.current=true;
     setError(''); setBusy(true);
     try { const targets = Object.fromEntries(po.items.map(item=>[item.id, Number(item.received_quantity)+Number(receiveNow[item.id]||0)]));
-      const payload={targets,charges:charges.map(c=>({...c,cents:Math.round(Number(c.amount)*100)}))};
+      const exceptions=Object.fromEntries(po.items.map(i=>[i.id,{damaged:Number(i.damaged_quantity||0)+Number(dispositions[i.id]?.damaged||0),shortage:Number(i.shortage_quantity||0)+Number(dispositions[i.id]?.shortage||0)}]));
+      const payload={targets,exceptions,reason:receiptReason,charges:charges.map(c=>({...c,cents:Math.round(Number(c.amount)*100)}))};
       if (previewOnly) {
         const response=await client.post(`/purchase-orders/${id}/receipt-preview`,payload);
         setPreview(response.data.data.lines);
         return;
       }
-      await client.patch(`/purchase-orders/${id}/receive`,payload);setReceiveNow({});setCharges([]); toast.success('Stock received and updated'); await load(); }
-    catch (err) { setError(err.response?.data?.message ?? 'Could not mark as received'); }
-    finally { setBusy(false); }
+      await client.patch(`/purchase-orders/${id}/receive`,payload);setReceiveNow({});setDispositions({});setCharges([]); toast.success('Receipt dispositions recorded'); await load(); }
+    catch (err) { setError(err.response?.data?.message ?? err.message ?? 'Could not mark as received'); }
+    finally { receiving.current=false;setBusy(false); }
   }
 
   async function doDelete() {
@@ -331,9 +336,12 @@ export default function PurchaseOrderDetail() {
 
           {!editing && !editingCosts && po.status === 'shipped' && (
             <section className="space-y-2"><h2>Receive delivery</h2>
-            {po.items.map(item=><label key={item.id} className="block">{item.product_name} · {item.sku} · {Number(item.received_quantity)} of {item.quantity} received
-              <input className={ic} aria-label={'Receiving now '+item.sku} type="number" min="0" max={item.quantity-Number(item.received_quantity)} value={receiveNow[item.id]??0} onChange={e=>setReceiveNow({...receiveNow,[item.id]:e.target.value})}/>
-            </label>)}
+            <label>Receipt/inspection explanation<input className={ic} maxLength={500} value={receiptReason} onChange={e=>setReceiptReason(e.target.value)}/></label>
+            <p>Shortage closes missing units without adding stock; damaged goods enter quarantine. Neither automatically reduces the supplier invoice. Record an evidenced credit note separately. Leave temporarily missing units open if another partial delivery is expected.</p>
+            {po.items.map(item=><div key={item.id} className="block">{item.product_name} · {item.sku} · saleable received {Number(item.received_quantity)}, damaged {item.damaged_quantity||0}, final shortage {item.shortage_quantity||0} of {item.quantity}
+              <label>Saleable now<input className={ic} aria-label={'Receiving now '+item.sku} type="number" min="0" max={item.quantity-Number(item.received_quantity)-Number(item.damaged_quantity||0)-Number(item.shortage_quantity||0)} value={receiveNow[item.id]??0} onChange={e=>setReceiveNow({...receiveNow,[item.id]:e.target.value})}/></label>
+              {['damaged','shortage'].map(k=><label key={k}>{k==='damaged'?'Damaged now':'Final shortage now'}<input className={ic} type="number" min="0" value={dispositions[item.id]?.[k]??0} onChange={e=>setDispositions({...dispositions,[item.id]:{...dispositions[item.id],[k]:e.target.value}})}/></label>)}
+            </div>)}
             {charges.map((c,index)=>{
               const change=(key,value)=>setCharges(prev=>prev.map((x,i)=>i===index?{...x,[key]:value}:x));
               return <div key={index} className="flex flex-wrap gap-2"><input aria-label="Charge description" placeholder="Transport or other charge" value={c.description} onChange={e=>change('description',e.target.value)}/>
@@ -341,7 +349,7 @@ export default function PurchaseOrderDetail() {
                 <input aria-label="Charge amount" type="number" min=".01" step=".01" value={c.amount} onChange={e=>change('amount',e.target.value)}/>
                 <select value={c.line_id??''} onChange={e=>change('line_id',e.target.value||null)}><option value="">Shared charge</option>{po.items.map(i=><option key={i.id} value={i.id}>{i.sku}</option>)}</select>
                 <select value={c.basis} onChange={e=>change('basis',e.target.value)}><option value="quantity">By quantity</option><option value="value">By value</option><option value="weight">By weight</option><option value="manual">Manual amounts</option></select>
-                {(c.basis==='weight'||c.basis==='manual') && po.items.filter(i=>Number(receiveNow[i.id])>0 && (!c.line_id||Number(c.line_id)===i.id)).map(i=>{
+                {(c.basis==='weight'||c.basis==='manual') && po.items.filter(i=>(Number(receiveNow[i.id])>0||Number(dispositions[i.id]?.damaged)>0) && (!c.line_id||Number(c.line_id)===i.id)).map(i=>{
                   const byWeight=c.basis==='weight', field=byWeight?'weights':'shares';
                   const value=c[field]?.[i.id];
                   return <label key={i.id}>{i.sku} {byWeight?'grams per unit':'charge in Rs.'}
@@ -354,11 +362,12 @@ export default function PurchaseOrderDetail() {
             <button disabled={busy} onClick={()=>doReceive(true)}>Preview landed costs</button>
             {preview && <table className="w-full text-left text-sm"><caption>Current delivery</caption><thead><tr>{['SKU','Qty','Supplier transport','Other charges','Landed total'].map(h=><th key={h}>{h}</th>)}</tr></thead>
               <tbody>{preview.map(row=><tr key={row.id}><td>{po.items.find(i=>i.id===row.id)?.sku}</td><td>{row.incoming}</td><td>{money(row.freight/100)}</td><td>{money(row.extra/100)}</td><td>{money(row.totalCents/100)}</td></tr>)}</tbody></table>}
-            <button onClick={()=>doReceive()} disabled={busy||!Object.values(receiveNow).some(v=>Number(v)>0)}
+            <button onClick={()=>doReceive()} disabled={busy||(!Object.values(receiveNow).some(v=>Number(v)>0)&&!Object.values(dispositions).some(v=>Number(v.damaged)>0||Number(v.shortage)>0))}
               className="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-medium text-white transition hover:bg-brand-700 active:scale-[0.98] disabled:opacity-50">Receive entered quantities</button></section>
           )}
 
           <PurchaseFinance po={po} reload={load}/>
+          <PurchaseEvidence po={po} reload={load}/>
           {po.status === 'received' && (
             <p className="text-center text-sm text-emerald-600 dark:text-emerald-400">
               Received on {new Date(po.received_at).toLocaleString()} — stock has been updated.

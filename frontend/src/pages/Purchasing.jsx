@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext';
 import PageWrapper from '../components/PageWrapper';
 import BarcodeScanner from '../components/LazyBarcodeScanner';
 import EmptyState from '../components/EmptyState';
+import {PurchasingInsights} from '../components/PurchasingControls';
 
 function money(value){ return `Rs. ${Number(value).toFixed(2)}`; }
 function ScanIcon({ className = 'h-4 w-4' }) {
@@ -41,7 +42,7 @@ export default function Purchasing() {
   const [invoiceMatches,setInvoiceMatches]=useState([]);
   const [lookup,setLookup]=useState('');
   const searchTerm=lookup.trim().toLowerCase();
-  const matches=products.filter(p=>[p.name,p.sku,p.barcode,p.variant_label].some(v=>String(v||'').toLowerCase().includes(searchTerm)));
+  const matches=products.filter(p=>[p.name,p.sku,p.barcode,p.variant_label,...(p.supplier_references||[]).filter(r=>!poSupplierId||r.supplier_id===Number(poSupplierId)).map(r=>r.reference)].some(v=>String(v||'').toLowerCase().includes(searchTerm)));
   useEffect(()=>{
     let active=true;
     setInvoiceMatches([]);
@@ -76,7 +77,7 @@ export default function Purchasing() {
 
   const handlePoScan = useCallback((code) => {
     const scanned = String(code).trim();
-    const match = productsRef.current.find((p) => String(p.barcode||p.sku).trim()===scanned || p.sku===scanned);
+    const match = productsRef.current.find((p) => String(p.barcode||p.sku).trim()===scanned || p.sku===scanned || (p.supplier_references||[]).some(r=>r.reference===scanned));
     if (!match) { setScanMessage({ type: 'error', text: `Barcode not recognized: ${scanned}` }); return; }
     setPoItems((prev) => {
       const existing = prev.find((l) => l.variant_id === match.variant_id);
@@ -133,6 +134,7 @@ export default function Purchasing() {
     <PageWrapper className="flex h-full flex-col bg-slate-50 dark:bg-slate-950">
       <div className="flex-1 overflow-y-auto p-4 md:p-6">
         <div className="mx-auto max-w-5xl space-y-6">
+          <PurchasingInsights/>
           {lowStock.length > 0 && (
             <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/40 dark:bg-amber-900/10">
               <h2 className="mb-3 text-sm font-semibold text-amber-800 dark:text-amber-400">Low stock ({lowStock.length})</h2>
@@ -202,7 +204,7 @@ export default function Purchasing() {
                   <label>Invoice reference <input maxLength={100} value={invoiceReference} onChange={e=>setInvoiceReference(e.target.value)}/></label>
                   <label>Invoice date <input type="date" value={invoiceDate} onChange={e=>setInvoiceDate(e.target.value)}/></label>
                   {invoiceMatches.length>0 && <p role="status">This supplier reference already appears on {invoiceMatches.map(m=>m.po_number).join(', ')}.</p>}
-                  <label>Find variant <input aria-label="Find purchase variant" placeholder="Name, SKU or barcode" value={lookup} onChange={e=>{setLookup(e.target.value);setVariantPick('')}} onKeyDown={e=>{
+                  <label>Find variant <input aria-label="Find purchase variant" placeholder="Name, SKU, barcode or supplier code" value={lookup} onChange={e=>{setLookup(e.target.value);setVariantPick('')}} onKeyDown={e=>{
                     if(e.key!=='Enter')return;
                     e.preventDefault();
                     const exact=products.find(p=>[p.sku,p.barcode].some(v=>v && String(v).toLowerCase()===searchTerm));

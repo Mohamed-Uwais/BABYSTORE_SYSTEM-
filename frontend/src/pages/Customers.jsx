@@ -1,3 +1,4 @@
+import {CustomerMessaging} from '../components/ReleaseControls';
 import OrderProgress from '../components/OrderProgress';
 import Receipt from '../components/Receipt';
 import { useCallback, useEffect, useState } from 'react';
@@ -46,7 +47,7 @@ export default function Customers() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
-  const [form, setForm] = useState({ phone: '', full_name: '', email: '', address: '', city: '', customer_type: 'walk_in' });
+  const [form, setForm] = useState({ phone: '', full_name: '', email: '', address: '', city: '', customer_type: 'loyalty' });
   const [formError, setFormError] = useState('');
   const [formSaving, setFormSaving] = useState(false);
 
@@ -55,6 +56,8 @@ export default function Customers() {
   const [repayOrder,setRepayOrder]=useState(''),[repayAccount,setRepayAccount]=useState(''),[repayDate,setRepayDate]=useState('');
   const [repayOpen, setRepayOpen] = useState(false);
   const [repayAmount, setRepayAmount] = useState('');
+  const [repayBills,setRepayBills]=useState([]);
+  useEffect(()=>{let active=true;setRepayBills([]);if(repayOpen&&detail?.id)client.get('/operations/credit-bills',{params:{customer_id:detail.id}}).then(r=>{if(active)setRepayBills(r.data.data.filter(b=>b.remaining>0))}).catch(()=>toast.error('Original outstanding credit bills could not be loaded'));return()=>{active=false}},[repayOpen,detail?.id]);
   const [repayNote, setRepayNote] = useState('');
   const [repayMethod, setRepayMethod] = useState('cash');
   const [repaySaving, setRepaySaving] = useState(false);
@@ -88,7 +91,7 @@ export default function Customers() {
 
   function openAddForm() {
     setEditingCustomer(null);
-    setForm({ phone: '', full_name: '', email: '', address: '', city: '', customer_type: 'walk_in' });
+    setForm({ phone: '', full_name: '', email: '', address: '', city: '', customer_type: 'loyalty' });
     setFormError('');
     setFormOpen(true);
   }
@@ -166,6 +169,7 @@ export default function Customers() {
 
   return (
     <PageWrapper className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <CustomerMessaging customers={customers}/>
       <div className="mx-auto flex max-w-[1440px] gap-0 p-4 lg:gap-4 lg:p-6" style={{ height: 'calc(100vh - 57px)' }}>
 
         {/* LEFT: Customer List */}
@@ -193,7 +197,7 @@ export default function Customers() {
                     <div className="flex items-center gap-2">
                       <span className="truncate text-sm font-medium text-slate-900 dark:text-white">{c.full_name || 'Unnamed'}</span>
                       <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${TYPE_STYLES[c.customer_type]}`}>
-                        {c.customer_type === 'loyalty' ? 'Loyalty' : 'Walk-in'}
+                        {c.customer_type === 'courier' ? 'Courier account' : 'Loyalty'}
                       </span>
                       {c.loyalty_tier !== 'none' && (
                         <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium capitalize ${TIER_STYLES[c.loyalty_tier]}`}>{c.loyalty_tier}</span>
@@ -234,7 +238,7 @@ export default function Customers() {
                     <div className="flex items-center gap-2">
                       <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{detail.full_name || 'Unnamed'}</h2>
                       <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${TYPE_STYLES[detail.customer_type]}`}>
-                        {detail.customer_type === 'loyalty' ? 'Loyalty' : 'Walk-in'}
+                        {detail.customer_type === 'courier' ? 'Courier account' : 'Loyalty'}
                       </span>
                       {detail.loyalty_tier !== 'none' && (
                         <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${TIER_STYLES[detail.loyalty_tier]}`}>{detail.loyalty_tier}</span>
@@ -251,7 +255,7 @@ export default function Customers() {
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button onClick={openEditForm} className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 active:scale-[0.97] dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Edit</button>
-                  {detail.customer_type === 'walk_in' && (
+                  {false && (
                     <button onClick={handleConvertLoyalty} className="rounded-xl border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-700 transition hover:bg-brand-100 active:scale-[0.97] dark:border-brand-900/40 dark:bg-brand-900/10 dark:text-brand-400">Convert to Loyalty</button>
                   )}
                   {Number(detail.credit_balance) > 0 && (
@@ -269,7 +273,7 @@ export default function Customers() {
                     value: Number(detail.credit_balance) !== 0 ? money(Math.abs(detail.credit_balance)) : 'None',
                     mono: Number(detail.credit_balance) !== 0,
                     color: Number(detail.credit_balance) > 0 ? 'text-red-600 dark:text-red-400' : Number(detail.credit_balance) < 0 ? 'text-emerald-600 dark:text-emerald-400' : '' },
-                ].map(s => (
+                ].filter((s,i)=>['owner','admin'].includes(user?.role)||i>=2).map(s => (
                   <div key={s.label} className="rounded-xl bg-slate-50 p-3 text-center dark:bg-slate-800/50">
                     <p className={`text-lg font-bold ${s.color || 'text-slate-900 dark:text-white'} ${s.mono ? 'font-mono' : ''}`}>{s.value}</p>
                     <p className="text-[11px] text-slate-400 dark:text-slate-500">{s.label}</p>
@@ -369,7 +373,7 @@ export default function Customers() {
           {!editingCustomer && (
             <div><label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Customer Type</label>
               <select value={form.customer_type} onChange={e => setForm(f => ({ ...f, customer_type: e.target.value }))} className={inputClass}>
-                <option value="walk_in">Walk-in</option><option value="loyalty">Loyalty</option>
+                <option value="loyalty">Saved loyalty customer</option>
               </select></div>
           )}
           {formError && <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">{formError}</div>}
@@ -390,7 +394,7 @@ export default function Customers() {
           <p className="text-lg font-bold font-mono text-red-600 dark:text-red-400">{money(Math.abs(detail.credit_balance || 0))}</p>
         </div>
         <form onSubmit={submitRepayment} className="space-y-4">
-          <label>Original credit bill<select required value={repayOrder} onChange={e=>setRepayOrder(e.target.value)}><option value="">Select bill</option>{detail?.orders.map(o=><option key={o.id} value={o.id}>{o.order_number}</option>)}</select></label>
+          <label>Original outstanding credit bill<select required value={repayOrder} onChange={e=>setRepayOrder(e.target.value)}><option value="">Select bill</option>{repayBills.map(o=><option key={o.order_id} value={o.order_id}>{o.order_number} · remaining {money(o.remaining)}</option>)}</select></label>
           <label>Receiving account<input required maxLength={100} value={repayAccount} onChange={e=>setRepayAccount(e.target.value)}/></label>
           <label>Business receipt date<input required type="date" value={repayDate} onChange={e=>setRepayDate(e.target.value)}/></label>
           <div>

@@ -24,7 +24,8 @@ async function main() {
     await db.query("CREATE USER IF NOT EXISTS 'print_app'@'127.0.0.1' IDENTIFIED BY ?",[password]);
     await db.query("ALTER USER 'print_app'@'127.0.0.1' IDENTIFIED BY ?",[password]);
     await db.query("GRANT SELECT, INSERT, UPDATE, DELETE ON littora_print_test.* TO 'print_app'@'127.0.0.1'");
-    for(const line of fs.readFileSync(path.join(__dirname,'print-fixtures.sql'),'utf8').split(';').filter(s=>s.trim())) await db.query(line);
+    // Review startup never imports fixtures or resets accepted review transactions.
+    // Legacy fixtures require the explicit isolated scratch runner.
     const allowedEnv = ['SystemRoot','TEMP','TMP','PATH'];
     for(const key of Object.keys(process.env)) if(!allowedEnv.some(k=>k.toLowerCase()===key.toLowerCase())) delete process.env[key];
     Object.assign(process.env,{PORT:'15222',PRINT_REVIEW:'1',DB_HOST:dbOpts.host,DB_PORT:'13323',DB_NAME:dbName,DB_USER:'print_app',DB_PASSWORD:password,JWT_SECRET:crypto.randomBytes(40).toString('hex')});

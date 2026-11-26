@@ -245,32 +245,62 @@
     {
       "file": "database/migrations/045_website_studio.sql",
       "status": "missing-in-export",
-      "review": "Draft and immutable publication revisions; selectively integrated from preserved 018."
+      "review": "Draft and immutable publication revisions; selectively integrated from preserved 018.",
+      "sha256": "4d93f79efff4838392ff6a25abe59ad86cfb7bfc2dd8815b4e189556cafedbe4"
     },
     {
       "file": "database/migrations/046_category_filters.sql",
       "status": "missing-in-export",
-      "review": "Category attribute definitions and variant assignments; selectively integrated from preserved 019."
+      "review": "Category attribute definitions and variant assignments; selectively integrated from preserved 019.",
+      "sha256": "e73faa9bfeac57a7ede766a963b2fa941cf3ac7b9cc2ebfacb8449fcb423ff55"
     },
     {
       "file": "database/migrations/047_website_product_content.sql",
       "status": "missing-in-export",
-      "review": "Product metadata/specifications/media; selectively integrated from preserved 020."
+      "review": "Product metadata/specifications/media; selectively integrated from preserved 020.",
+      "sha256": "7e9edd978d31db275ff515b6269c442010cc22c88cb1e1290e87975746cd351b"
     },
     {
       "file": "database/migrations/048_website_reservations.sql",
       "status": "missing-in-export",
-      "review": "Website stock holds; selectively integrated from preserved 021. Historical pending orders have no invented reservation backfill."
+      "review": "Website stock holds; selectively integrated from preserved 021. Historical pending orders have no invented reservation backfill.",
+      "sha256": "658371bbb5ff5b003534764263b6f61cd4b62fcae5f4846ed8b5fec2ee38d329"
     },
     {
-        "file": "database/migrations/049_delivery_rates_and_fulfilment.sql",
+      "file": "database/migrations/049_delivery_rates_and_fulfilment.sql",
       "status": "missing-in-production-export",
-        "review": "Additive courier/zone kilogram rate versions, NULL historical order calculation/fulfilment fields and new audited fulfilment events. No historical charges/statuses backfilled."
-      },
-      {
-        "file": "database/migrations/050_cash_reconciliation_and_refund_evidence.sql",
-        "status": "missing-in-production-export",
-        "review": "Additive observed cash openings, append-only movements/closing revisions and refund-disbursement evidence/reversals. No historical cash balances, refund methods, dates or costs invented. Isolated schema rehearsal and 46 evidence-backed baseline records passed; restored production-data rehearsal remains required."
+      "review": "Additive courier/zone kilogram rate versions, NULL historical order calculation/fulfilment fields and new audited fulfilment events. No historical charges/statuses backfilled.",
+      "sha256": "ab4187e71b861fe0a76a38e96636e8553a2cc295764dcbbc246c9b6b7c1de6ee"
+    },
+    {
+      "file": "database/migrations/050_cash_reconciliation_and_refund_evidence.sql",
+      "status": "missing-in-production-export",
+      "review": "Additive observed cash openings, append-only movements/closing revisions and refund-disbursement evidence/reversals. Owner accepted localhost walkthrough. No historical cash balances, refund methods, dates or costs invented.",
+      "sha256": "9543e0427250801523380afeb7509addbcaef669a93399325b38322137e86644"
+    },
+    {
+      "file": "database/migrations/051_inventory_receiving_controls.sql",
+      "status": "missing-in-production-export",
+      "review": "Six additive tables for audited inventory operations/locations, per-batch positions, quarantined receipts/final shortages, supplier obligation notes and late-cost allocations. No historical stock locations, costs, balances or dispositions backfilled. Schema rehearsal and 47 evidence-backed baseline records passed in isolation; restored production-data rehearsal remains required.",
+      "sha256": "f2dc2ffdc695d6b50aca5651d17364e7579206afe91e2cca47863a259109449e"
+    },
+    {
+      "file": "database/migrations/052_release_workflows.sql",
+      "sha256": "010091ad2d9af0b7b132238d87b00f0b8dc39703547ed27cd1ea6382079c203c",
+      "status": "missing-in-supplied-production-export",
+      "review": "Additive operational settings, supplier references, explicit messaging consent/due dates/outbox, immutable disabled/mock shipment preparation and unlinked/linked quarantine return evidence. category_id becomes nullable. No historical balances/costs/dates/dispositions or external messages invented."
+    },
+    {
+      "file": "database/migrations/053_batch_metadata_and_report_refresh.sql",
+      "sha256": "15c01245d389ef81fe584ae999bf85c2fe2e00021ad581f3fffda6a644df421e",
+      "status": "missing-in-supplied-production-export",
+      "review": "Additive nullable batch reference/expiry and sold product snapshots; incremental derived reporting revisions and original website business receipts/reversals. No historical product/category/FIFO/payment attribution backfilled."
+    },
+    {
+      "file": "database/migrations/054_receipt_credit_snapshot.sql",
+      "sha256": "b67c6789eb8615f9830a3d54044b215a14ec9636e4ff2653c88bdd8afc1fef43",
+      "status": "missing-in-supplied-production-export",
+      "review": "Nullable original credit-balance snapshot on new orders only; historical original balances remain NULL."
     }
   ],
   "additional_files": [
@@ -345,15 +375,105 @@
     "Mixed existing table collations are preserved. Database default and server version must be verified before repeating rehearsal with real restored data."
   ],
   "local_release_evidence": {
-    "date": "2026-11-24",
-    "unit_tests": 87,
-    "frontend_build": "passed",
-    "website_build": "passed",
+    "date": "2026-11-26",
+    "unit_tests": 118,
+    "frontend_build": "passed; .print-test/release-pos-build.log",
+    "website_build": "passed; .print-test/release-web-build.log",
     "warranty_fixture": "REL-5ab0bd0f / ORD-2026-000022",
     "credit_fixture": "ORD-2026-000021",
-    "production_data_rehearsal": "required; not performed",
-    "website_batch": "Draft isolation/stale write/preview/publish/restore HTTP checks passed; reservation POS oversell and rejection release passed. Acceptance/return/media permissions/concurrency and browser acceptance remain pending.",
+    "production_data_rehearsal": "Required separately; NOT performed. Supplied schema contains no transaction rows.",
+    "website_batch": "Draft/stale-save/signed preview/publish/restore HTTP regression passes. Journey a7d700db orders204/205 server quote, holds/POS protection, acceptance/FIFO/return/cancel pass. Visual/performance review pending.",
     "delivery_batch": "KG-55da91a6 / ORD-2026-000039, 040; COD 045; owner accepted checkpoint 7d1b2df",
-    "collection_cash_batch": "COLLECT-3e6fcee0 / 2026-12-06 / ORD-2026-000062, 063: retained cash, partial FIFO collection, refunds/reversals, audited closing revisions, cross-day movements, owner/admin and cashier restrictions passed over authenticated local HTTP. 87 backend tests and POS build passed; schema rehearsal through 050, 46 baseline records and 22 preflight result sets passed. Visual acceptance and restored production-data rehearsal pending."
+    "collection_cash_batch": "Owner accepted checkpoint5952db3. Latest focused regression COLLECT-78b583d7 synthetic2026-12-14 bills229/230 expected650 counted640 shortage10; Daily Summary agreement passes.",
+    "inventory_purchasing_batch": "STOCK-3d22d6ce PO0014(id21), partial0015(id22), sale095. Partial/shortage/quarantine/FIFO/return/late-cost cents/payment retry/reversal, import, unknown costs, attachments and cost permissions pass.",
+    "release_workflows": "RELEASE-bfbbedb0 bills110/111; consent/reminders/unsubscribe, quarantine/unlinked payout/recovery, archive/references, website courier entitlement/paid-to-courier exclusion, owner override and cashier historical settlement denial pass. Zero real messages.",
+    "release_accounting": "RELFIN-aaade9e8 bills201/202/203; expiry/hold/disposal, partial website receipts/retries/reversal, original snapshots/repeat pricing, unknown-cost atomic import and stable incremental refresh pass.",
+    "settlements": "SETTLE-0a2f31a2 COD225/credit226/replacement228; 4900+600, partial/unapplied reuse, fees/shortage/zero-cash approved deduction, ordered concurrent reversals and net-zero FIFO pass.",
+    "schema": "50 effect-backed baselines through054; schema source/drift/conflict/retry refusal tests pass, local review741 required columns/hash/enum checks pass,25 post-upgrade read-only diagnostics pass.",
+    "browser": "New visual/keyboard/performance acceptance pending under existing browser automation restriction; HTML200 is not UI acceptance.",
+    "credit_returns": "MIXED-RETURN-1d892003 bills231-241 and CREDIT-RETURN-9b505580 bills242-246: debt-first/surplus only, independent courier entitlement/held money, fee/partial/full remittance, deferred income and exact FIFO, multi-line residual credit, concurrent requests, original snapshots, chargebacks/evidence gates and shared reporting pass. No new migration: existing audited JSON journal schema. UI review pending.",
+    "owner_acceptance": "Owner reports combined localhost walkthrough passed; physical/provider/data-release gates remain separate.",
+    "safety_review": "FIXED: actual API pool identity/HMAC attestation, explicit test opt-in, redirects refused, marked production requests blocked,15 scratch-only legacy SQL guards, guarded sync, no fixture import on review startup and private dev configuration.118 unit tests and isolated HTTP/SQL positive/negative checks pass. Owner credential rotation wherever still used remains required; no production access or rotation."
+  },
+  "legacy_source_safety": {
+    "date": "2026-11-26",
+    "scope": "Guard headers only; source/CREATE payloads unchanged. Existing schema rehearsal retained; no new schema/production-data rehearsal claimed.",
+    "files": [
+      {
+        "file": "backend/reset_db.sql",
+        "guarded_source_sha256": "09f92b614097b35bb465752e6829d9f793fdff23836af044b2fa67c0e6f1e61f",
+        "preserved_payload_sha256": "28a698a8e153784ddfcf983ae84e05750333aba1b7aba1737b75915e4bd7bf49"
+      },
+      {
+        "file": "backend/seed_blog.sql",
+        "guarded_source_sha256": "f73b7149415d4711973d9e9ac77ac23d9320307495d697128e9e3e7a6d9839f3",
+        "preserved_payload_sha256": "175f716af5675e89765ddd7dd830b8cf4c6220572c720283cd9f9e4cdb79c4eb"
+      },
+      {
+        "file": "backend/seed_website_demo.sql",
+        "guarded_source_sha256": "b4ccfa5818551e7be8647cec8e9c8154cbcbda448d40204f2dedd21b88aca4c1",
+        "preserved_payload_sha256": "3c03341454ed055428ff189ba983c158b5a5937f96df1890c9454f678caf241a"
+      },
+      {
+        "file": "backend/fix_vps_data.sql",
+        "guarded_source_sha256": "2956710cda8ef37259d187c5d2e4649d38c1dea8484f54508764b529231119e1",
+        "preserved_payload_sha256": "82af63cabe19db8c818984d33bddf82533626aef30f8d0daf025cff1643dc8d9"
+      },
+      {
+        "file": "backend/migrations/add_expense_tracking.sql",
+        "guarded_source_sha256": "e2391ad35747c95f285543b72c8a666a24fe1ff0d7caf96100f24f6a24d54ef6",
+        "preserved_payload_sha256": "ea4453604499ba1d8140ea76327fdb8974d2f053b3fdd068bef53b58ff103d8d"
+      },
+      {
+        "file": "backend/migrations/split_store_credit_pay_later.sql",
+        "guarded_source_sha256": "7cc21f489ada0c63c19dd462a57537fe89fd4ac3c977f250bdaa66c78ce22e6f",
+        "preserved_payload_sha256": "a1584be8faf89a25df4c8c74c5694bd913907ba8cdd7c48c5591f48efa4d9b3b"
+      },
+      {
+        "file": "database/seed_demo_data.sql",
+        "guarded_source_sha256": "07abc74870c1fc97a0ad69ab5c0d28533e800ad5ef59031645a13c7bdaafdfd7",
+        "preserved_payload_sha256": "0c840dad4ed2a762fc6be86fa2bd7ccb1c33e0479b6adcae6d47199a017b9a6d"
+      },
+      {
+        "file": "database/fix_credit_signs.sql",
+        "guarded_source_sha256": "8ed5f869583e8239c7e06bb8afb1c02ac530e1da8cefc2b1dc522d01c1f566a9",
+        "preserved_payload_sha256": "cbf50e14ba6bc42f6b7fd69b60f52177faf72000d1acafb150c140b3e4748afb"
+      },
+      {
+        "file": "scripts/print-fixtures.sql",
+        "guarded_source_sha256": "de1a8ce5dbeff8fb8273f6a32bf53567fcef5c3f13ce2ed36938b264c6ffdd9e",
+        "preserved_payload_sha256": "998f2b461562c1e7b756ce7298cde6d5dd8a6902e68d29897d4e15119039bcc5"
+      },
+      {
+        "file": "database/blog_data.sql",
+        "guarded_source_sha256": "b1a5262177878496c042f8b9fafee7599c68b3d815b43f55e64d4ed2e988d677",
+        "preserved_payload_sha256": "2de23a865d3fa75941c3dc1f1ae6ab578d91c87943609831c62c1f9baf764bf7"
+      },
+      {
+        "file": "database/blog_insert.sql",
+        "guarded_source_sha256": "e594e39976f4f4c84cc56bcc9f101083a986eb791a438126072f9fe6ef523120",
+        "preserved_payload_sha256": "0150b79180df97e871e887440e11f52c2f8229c38be7fc34602123bffe8adfaf"
+      },
+      {
+        "file": "database/babystore_schema.sql",
+        "guarded_source_sha256": "955d334f3c30773ba38cb04dc65df8fd304a6129647feda5d496ad1adfc1fe26",
+        "preserved_payload_sha256": "4a1691841ab291edd6bd0bc6cffb65d72517e1dd26044e298b2bea32a30a133f"
+      },
+      {
+        "file": "database/full_schema.sql",
+        "guarded_source_sha256": "867a32e6d3caedd6aaccc7e3988e202bbc08c5d1ff5ad0629719d80683476275",
+        "preserved_payload_sha256": "907890a44f4383ff94e83fa0eecf39f91e09260c6f8831b874a8503e2b08f69c"
+      },
+      {
+        "file": "database/full_sync.sql",
+        "guarded_source_sha256": "4c4d72f43eecc4ba2a8c432e110ecfae9dbe4dd735c019070511f5ff5d60437a",
+        "preserved_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "file": "database/vps_schema_sync.sql",
+        "guarded_source_sha256": "264734329a498e41650b460aa9e9c589fcd4439eb20cb591954ffc8ba6cb8ed2",
+        "preserved_payload_sha256": "4fe706cedbd274d7206ea2c62a0eae2d57373fc251f49c54a0778bba654b4e5a"
+      }
+    ]
   }
 }

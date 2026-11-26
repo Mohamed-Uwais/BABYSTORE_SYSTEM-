@@ -15,7 +15,7 @@ async function getDailySummary(date) {
            COALESCE(SUM(${fin.NET_REVENUE_SUBQUERY}), 0) AS total_revenue,
            COALESCE(SUM(o.delivery_fee), 0) AS delivery_collected
     FROM orders o
-    WHERE o.created_at >= ? AND o.created_at < ? AND o.status IN ${fin.SETTLED}
+    WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < ? AND o.status IN ${fin.SETTLED}
   `, [dateStr, nextDate]);
   todayStats.avg_order_value = todayStats.total_orders > 0 ? todayStats.total_revenue / todayStats.total_orders : 0;
 
@@ -23,7 +23,7 @@ async function getDailySummary(date) {
     SELECT COUNT(*) AS total_orders,
            COALESCE(SUM(${fin.NET_REVENUE_SUBQUERY}), 0) AS total_revenue
     FROM orders o
-    WHERE o.created_at >= ? AND o.created_at < ? AND o.status IN ${fin.SETTLED}
+    WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < ? AND o.status IN ${fin.SETTLED}
   `, [yesterday, dateStr]);
 
   // 2. Payment breakdown
@@ -31,7 +31,7 @@ async function getDailySummary(date) {
     SELECT op.payment_method, COUNT(*) AS count, COALESCE(SUM(op.amount), 0) AS total
     FROM order_payments op
     JOIN orders o ON o.id = op.order_id
-    WHERE o.created_at >= ? AND o.created_at < ? AND o.status IN ${fin.SETTLED}
+    WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < ? AND o.status IN ${fin.SETTLED}
     GROUP BY op.payment_method
   `, [dateStr, nextDate]);
 
@@ -39,12 +39,12 @@ async function getDailySummary(date) {
   const [itemsSold] = await db.query(`
     SELECT p.name AS product_name, pv.variant_label, pv.sku,
            SUM(oi.quantity) AS qty_sold,
-           SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0)) AS revenue
+           IF(COUNT(*)=COUNT(oi.refund_paid_amount),SUM(oi.refund_paid_amount-COALESCE((SELECT SUM(r.refund_amount) FROM order_returns r WHERE r.order_item_id=oi.id),0)),NULL) AS revenue
     FROM order_items oi
     JOIN orders o ON o.id = oi.order_id
     JOIN product_variants pv ON pv.id = oi.variant_id
     JOIN products p ON p.id = pv.product_id
-    WHERE o.created_at >= ? AND o.created_at < ? AND o.status IN ${fin.SETTLED}
+    WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < ? AND o.status IN ${fin.SETTLED}
     GROUP BY pv.id
     ORDER BY qty_sold DESC
     LIMIT 10
@@ -94,7 +94,7 @@ async function getDailySummary(date) {
 
   // 8. Staff activity
   const staffActivity = await fin.staffSalesQuery(
-    'o.created_at >= ? AND o.created_at < ?', [dateStr, nextDate]
+    `DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < ?`, [dateStr, nextDate]
   );
 
   const revenueChange = Number(yesterdayStats.total_revenue) > 0

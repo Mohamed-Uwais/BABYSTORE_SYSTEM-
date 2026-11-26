@@ -1,20 +1,20 @@
 const db = require('../config/db');
 
 // All adjustments lock the same variant as FIFO sales and retain immutable batch evidence.
-async function adjustStock(input) {
+async function adjustStock(input,externalConnection=null) {
   const data=require('../utils/inventoryAdjustment').validateAdjustment(input);
   const {variant_id,created_by,reason,submission_key}=data;
   const hash=require('crypto').createHash('sha256').update(JSON.stringify({variant_id:Number(variant_id),count:data.count,value:data.value,expected_stock:data.expected_stock,reason,unit_cost:data.unit_cost??null})).digest('hex');
   const key=created_by+':'+submission_key;
-  const connection=await db.getConnection();
+  const connection=externalConnection||await db.getConnection();
   try {
-    await connection.beginTransaction();
+    if(!externalConnection)await connection.beginTransaction();
     const [[variant]]=await connection.query('SELECT current_stock FROM product_variants WHERE id=? FOR UPDATE',[variant_id]);
     if(!variant)throw Error('Variant not found');
     const [[prior]]=await connection.query('SELECT * FROM inventory_adjustments WHERE submission_key=?',[key]);
     if(prior){
       if(prior.request_hash!==hash)throw Error('Submission key belongs to a different adjustment');
-      await connection.commit();return {variant_id,change_qty:prior.change_qty,new_stock:prior.resulting_stock,replayed:true};
+      if(!externalConnection)await connection.commit();return {variant_id,change_qty:prior.change_qty,new_stock:prior.resulting_stock,replayed:true};
     }
     const before=Number(variant.current_stock);
     if(data.count&&before!==Number(data.expected_stock))throw Error('Stock changed since this count was opened. Reload and recount before saving.');
@@ -36,6 +36,7 @@ async function adjustStock(input) {
       for(const batch of batches){
         if(!remaining)break;
         const used=Math.min(remaining,Number(batch.quantity_remaining));
+        await require('../services/batchLocations').consume(connection,batch,used);
         await connection.query('UPDATE stock_batches SET quantity_remaining=quantity_remaining-? WHERE id=?',[used,batch.id]);
         allocations.push({batch_id:batch.id,quantity:-used,unit_cost:batch.unit_cost});remaining-=used;
       }
@@ -43,8 +44,8 @@ async function adjustStock(input) {
     const [record]=await connection.query('INSERT INTO inventory_adjustments(variant_id,submission_key,request_hash,change_qty,previous_stock,resulting_stock,reason,batch_allocations,created_by) VALUES(?,?,?,?,?,?,?,?,?)',[variant_id,key,hash,qty,before,after,reason,JSON.stringify(allocations),created_by]);
     await connection.query('UPDATE product_variants SET current_stock=? WHERE id=?',[after,variant_id]);
     await connection.query("INSERT INTO stock_movements(variant_id,change_qty,reason,reference_type,reference_id,created_by) VALUES(?,?,'manual_adjustment','inventory_adjustment',?,?)",[variant_id,qty,record.insertId,created_by]);
-    await connection.commit();return {variant_id,change_qty:qty,new_stock:after};
-  }catch(error){await connection.rollback();throw error;}finally{connection.release();}
+    if(!externalConnection)await connection.commit();return {variant_id,change_qty:qty,new_stock:after};
+  }catch(error){if(!externalConnection)await connection.rollback();throw error;}finally{if(!externalConnection)connection.release();}
 }
 
 async function getMovements(variant_id, limit = 50) {
@@ -68,7 +69,9 @@ async function batchEvidence(variantId) {
   if(!variant)throw Error('Variant not found');
   const [batches]=await db.query('SELECT id,quantity_received,quantity_remaining,unit_cost,received_at,purchase_order_id FROM stock_batches WHERE variant_id=? ORDER BY received_at,id',[variantId]);
   const documented=batches.reduce((n,b)=>n+Number(b.quantity_remaining),0);
-  return {physical_stock:Number(variant.current_stock),documented_stock:documented,undocumented_stock:Number(variant.current_stock)-documented,batches};
+  const [[quarantine]]=await db.query("SELECT (SELECT COALESCE(SUM(e.quantity_remaining),0) FROM purchase_receipt_exceptions e JOIN purchase_order_items i ON i.id=e.purchase_order_item_id WHERE i.variant_id=? AND e.disposition='quarantine')+(SELECT COALESCE(SUM(quantity_remaining),0) FROM return_inventory_lots WHERE variant_id=?) qty",[variantId,variantId]);
+  const [[reserved]]=await db.query("SELECT COALESCE(SUM(quantity),0) qty FROM website_stock_reservations WHERE variant_id=? AND state='active'",[variantId]);
+  return {physical_stock:Number(variant.current_stock)+Number(quarantine.qty),saleable_pool_stock:Number(variant.current_stock),reserved_stock:Number(reserved.qty),expired_stock:await require('../services/stockExpiry').expired(db,variantId),sellable_stock:Math.max(0,Number(variant.current_stock)-Number(reserved.qty)-await require('../services/stockExpiry').expired(db,variantId)),quarantined_stock:Number(quarantine.qty),documented_stock:documented,undocumented_stock:Number(variant.current_stock)-documented,batches};
 }
 
 async function reconcileStock(input) {

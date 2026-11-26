@@ -46,7 +46,8 @@ router.post('/:id/payments',async(req,res)=>{
      }else{
        if(!po.finance_tracked||['placed','cancelled'].includes(po.status))throw Error('Confirmed invoice and known payment history required');
        const [[sum]]=await conn.query('SELECT SUM(quantity*unit_cost_price) AS value FROM purchase_order_items WHERE purchase_order_id=?',[po.id]);
-       obligation=Number(sum.value)+Number(po.transport_charge);
+       const [[adjustments]]=await conn.query('SELECT COALESCE(SUM(amount),0) amount FROM purchase_obligation_adjustments WHERE purchase_order_id=?',[po.id]);
+       obligation=Number(sum.value)+Number(po.transport_charge)+Number(adjustments.amount);
      }
      const [[paid]]=await conn.query('SELECT COALESCE(SUM(amount),0) AS total FROM purchase_payments p LEFT JOIN purchase_payment_reversals r ON r.payment_id=p.id WHERE purchase_order_id=? AND charge_id <=> ? AND r.payment_id IS NULL',[po.id,charge_id]);
      if(amount>Math.round(obligation*100)-Math.round(paid.total*100))throw Error('Payment exceeds remaining balance');

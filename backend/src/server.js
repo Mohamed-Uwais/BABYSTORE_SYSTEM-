@@ -65,11 +65,17 @@ app.use((req, res, next) => {
   next();
 });
 
+// Fail closed for marked test traffic; ordinary application traffic is unchanged.
+app.use(require('./middleware/reviewIsolation').middleware(db));
+
 // Public API (no auth required — for website visitors)
 app.use('/api/public', publicRoutes);
+app.use('/api/operations',protect,require('./routes/releaseOperations'));
+app.get('/sitemap.xml',async(req,res,next)=>{try{res.type('application/xml').send(await require('./services/websiteSitemap').render(db));}catch(e){next(e)}});
+app.get('/robots.txt',(req,res)=>res.type('text/plain').send('User-agent: *\nDisallow: /checkout\nDisallow: /track\nDisallow: /order-confirmation\nDisallow: /api/\nSitemap: https://littora.lk/sitemap.xml\n'));
 
 // Koombiyo webhook (no auth — called by Koombiyo servers)
-app.post('/webhook/koombiyo', koombiyoController.webhook);
+app.post('/webhook/koombiyo', async(req,res,next)=>{const cfg=await require('./models/releaseSettings').read();if(cfg.content.courier_mode!=='live')return res.status(503).json({message:'Live provider adapter and authenticated status mapping are not verified'});const secret=process.env.KOOMBIYO_WEBHOOK_SECRET,supplied=req.get('X-Webhook-Secret')||'';if(!secret)return res.status(503).json({message:'Webhook unavailable until provider authentication is verified'});const a=Buffer.from(secret),b=Buffer.from(supplied);if(a.length!==b.length||!require('crypto').timingSafeEqual(a,b))return res.status(401).json({message:'Invalid webhook authentication'});next();},koombiyoController.webhook);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/products', protect, requirePermission('inventory', 'billing'), productRoutes);
@@ -97,20 +103,20 @@ app.use('/api/expenses', protect, requirePermission('reports'), expenseRoutes);
 app.use('/api/chatbot', protect, requirePermission('reports'), chatbotRoutes);
 
 app.get('/api/couriers', protect, requirePermission('deliveries', 'billing'), courierController.getCouriers);
-app.post('/api/couriers/assign', protect, requirePermission('deliveries'), courierController.assignDelivery);
-app.get('/api/couriers/tracking/:orderId', protect, requirePermission('deliveries', 'orders'), courierController.getTracking);
-app.get('/api/deliveries', protect, requirePermission('deliveries'), courierController.getDeliveryOrders);
-app.put('/api/deliveries/:id/tracking', protect, requirePermission('deliveries'), courierController.updateTracking);
+app.post('/api/couriers/assign', protect, requirePermission('deliveries'), require('./middleware/operationalDelivery'), courierController.assignDelivery);
+app.get('/api/couriers/tracking/:orderId', protect, requirePermission('deliveries', 'orders'), require('./middleware/operationalDelivery'), courierController.getTracking);
+app.get('/api/deliveries', protect, requirePermission('deliveries'), require('./middleware/operationalDelivery'), courierController.getDeliveryOrders);
+app.put('/api/deliveries/:id/tracking', protect, requirePermission('deliveries'), require('./middleware/operationalDelivery'), courierController.updateTracking);
 
 // User management (owner only)
-app.get('/api/users', protect, requirePermission('settings'), userController.listUsers);
-app.post('/api/users', protect, requirePermission('settings'), userController.createUser);
-app.put('/api/users/:id', protect, requirePermission('settings'), userController.updateUser);
-app.get('/api/users/:id/permissions', protect, requirePermission('settings'), userController.getPermissions);
-app.put('/api/users/:id/permissions', protect, requirePermission('settings'), userController.updatePermissions);
+app.get('/api/users', protect, require('./middleware/authMiddleware').restrictTo('owner'), userController.listUsers);
+app.post('/api/users', protect, require('./middleware/authMiddleware').restrictTo('owner'), userController.createUser);
+app.put('/api/users/:id', protect, require('./middleware/authMiddleware').restrictTo('owner'), userController.updateUser);
+app.get('/api/users/:id/permissions', protect, require('./middleware/authMiddleware').restrictTo('owner'), userController.getPermissions);
+app.put('/api/users/:id/permissions', protect, require('./middleware/authMiddleware').restrictTo('owner'), userController.updatePermissions);
 
 // Uploaded product images
-app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'),{setHeaders:res=>res.setHeader('X-Content-Type-Options','nosniff')}));
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'LITTORA API is running' });
@@ -132,3 +138,5 @@ if (process.env.PRINT_REVIEW === '1') {
 app.listen(PORT, process.env.PRINT_REVIEW === '1' ? '127.0.0.1' : undefined, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
 });
+// Queue generation only. No real transport is enabled by this worker.
+setInterval(()=>require('./models/reminders').run().catch(()=>{}),60000).unref();

@@ -22,6 +22,6 @@ router.put('/orders/:id/status', c.updateOrderStatus);
 router.get('/export/products', c.exportProducts);
 router.get('/export/customers', c.exportCustomers);
 router.get('/export/orders', c.exportOrders);
-router.post('/import/products', c.importProducts);
+router.post('/import/products',require('../middleware/authMiddleware').restrictTo('owner'), c.importProducts);
 
 module.exports = router;

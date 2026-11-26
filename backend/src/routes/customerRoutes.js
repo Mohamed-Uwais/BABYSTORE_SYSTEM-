@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const cc = require('../controllers/customerController');
+// Apply the same boundary to lookup/update/repayment responses as read-only history.
+router.use(require('../utils/financialVisibility').hideCosts);
+router.use(async(req,res,next)=>{try{if(require('../middleware/salesScope').unrestricted(req.user))return next();const allowed=new Set((await require('../utils/salesAccess').cashierBills(require('../config/db'))).map(b=>b.id));const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}),today=fmt.format(new Date());const older=date=>date&&fmt.format(new Date(date))<today;const sanitize=value=>{if(Array.isArray(value))return value.map(sanitize);if(!value||typeof value!=='object'||value instanceof Date)return value;const out={...value};delete out.total_spent;delete out.total_orders;if(Array.isArray(out.orders))out.orders=out.orders.filter(o=>older(o.created_at)||allowed.has(o.id));if(Array.isArray(out.ledger))out.ledger=out.ledger.filter(l=>!l.entry_type?.startsWith('points_')||older(l.created_at)||allowed.has(l.reference_id));return out;};const json=res.json.bind(res);res.json=value=>json({...value,...(value?.data!==undefined?{data:sanitize(value.data)}:{})});next();}catch(e){next(e)}});
 
 router.get('/:id/orders/:orderId',async(req,res)=>{
  const db=require('../config/db');
@@ -26,7 +29,7 @@ router.get('/:id/receipts',async(req,res)=>{
  res.json({data});
 });
 router.post('/:id/receipts/:receiptId/reverse',require('../middleware/authMiddleware').restrictTo('owner'),async(req,res)=>{
- try{const data=await require('../models/customerModel').reverseCreditReceipt(req.params.id,req.params.receiptId,req.body.reason,req.user.id);res.json({data})}
+ try{const data=await require('../models/customerModel').reverseCreditReceipt(req.params.id,req.params.receiptId,req.body.reason,req.user.id,req.body.business_date);res.json({data})}
  catch(error){res.status(400).json({message:error.message})}
 });
 router.get('/', cc.listCustomers);

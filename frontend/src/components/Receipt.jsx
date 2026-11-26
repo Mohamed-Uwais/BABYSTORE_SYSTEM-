@@ -198,6 +198,7 @@ export default function Receipt({ orderId, onClose, pendingPrint, customerId }) 
 
         <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
           <div ref={receiptRef} className="receipt-content font-mono text-xs leading-relaxed text-slate-800">
+            {order.items?.some(i=>!i.snapshot_identity_known)&&<p>Historical product identity was not snapshotted. Names shown are current catalogue labels; recorded prices/discounts are retained.</p>}
             {/* Logo */}
             {logoUrl && (
               <div className="receipt-logo text-center">
@@ -303,7 +304,7 @@ export default function Receipt({ orderId, onClose, pendingPrint, customerId }) 
 
             <div className="my-2 border-t border-dashed border-slate-400" />
 
-            {order.credits?.map((c,i)=><p key={i}>Return on bill #{c.original_order_id}{c.replacement_order_id && <> · Applied to bill #{c.replacement_order_id}: {money(c.applied_amount,cur)}</>}{Number(c.residual_amount)>0 && <> · {c.residual_method} refund {money(c.residual_amount,cur)}</>}</p>)}
+            {order.credits?.map((c,i)=><p key={i}>Return on {c.original_order_number||'#'+c.original_order_id}{c.replacement_order_id && <> · Replacement {c.replacement_order_number||'#'+c.replacement_order_id} · Paid credit applied {money(c.applied_amount,cur)}</>}{c.no_cash_refund&&<> · Original debt reduced {money(c.debt_relief,cur)} · Debt carried to replacement {money(c.debt_transferred,cur)} · No cash refund</>}{Number(c.residual_amount)>0 && <> · {c.residual_method} balance {money(c.residual_amount,cur)}</>}</p>)}
             {/* Payments */}
             <p className="font-medium">Payment:</p>
             {order.payments.map((p, i) => (
@@ -313,51 +314,12 @@ export default function Receipt({ orderId, onClose, pendingPrint, customerId }) 
               </div>
             ))}
 
-            {order.returns?.map(r => <div key={r.id}><strong>Return</strong> {r.quantity} × {r.product_name} {r.variant_label} · {r.reason} · Refund {money(r.refund_amount, cur)} · {r.restock ? 'Restocked' : 'Kept out of stock'}</div>)}
+            {order.returns?.map(r => <div key={r.id}><strong>Return</strong> {r.quantity} × {r.product_name} {r.variant_label} · {r.reason} · Returned value {money(r.refund_amount, cur)} · {r.disposition||(r.restock?'Restocked':'Original disposition not recorded')}{r.credit_adjustment&&<p>Debt reduction {money(r.credit_adjustment.debt_relief,cur)} · Paid credit for exchange/balance {money(r.credit_adjustment.available_credit,cur)} · Held credit {money(r.credit_adjustment.stored_credit,cur)} · Courier-backed pending at return {money(r.credit_adjustment.pending_courier_credit||0,cur)} · Business date {r.credit_adjustment.business_date||'Original date unavailable'} · Cash refund 0</p>}</div>)}
             {cashTendered > 0 && <div className="flex justify-between"><span>Cash tendered</span><span>{money(cashTendered,cur)}</span></div>}
             {change > 0 && <div className="flex justify-between"><span>Change</span><span>{money(change,cur)}</span></div>}
 
-            {/* Outstanding credit balance */}
-            {order.customer_credit_balance != null && Number(order.customer_credit_balance) !== 0 && (() => {
-              const bal = Number(order.customer_credit_balance);
-              const creditOnSale = order.payments.filter(p => p.payment_method === 'pay_later').reduce((s, p) => s + Number(p.amount), 0);
-              if (bal > 0 || creditOnSale > 0) {
-                const prevBal = bal - creditOnSale;
-                return (
-                  <>
-                    <div className="my-2 border-t border-dashed border-slate-400" />
-                    {prevBal > 0 && (
-                      <div className="flex justify-between">
-                        <span>Previous Balance</span>
-                        <span>{money(prevBal, cur)}</span>
-                      </div>
-                    )}
-                    {creditOnSale > 0 && (
-                      <div className="flex justify-between">
-                        <span>This Sale (Credit)</span>
-                        <span>{money(creditOnSale, cur)}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between font-bold">
-                      <span>TOTAL OUTSTANDING</span>
-                      <span>{money(bal, cur)}</span>
-                    </div>
-                  </>
-                );
-              }
-              if (bal < 0) {
-                return (
-                  <>
-                    <div className="my-2 border-t border-dashed border-slate-400" />
-                    <div className="flex justify-between">
-                      <span>Store Credit Available</span>
-                      <span>{money(Math.abs(bal), cur)}</span>
-                    </div>
-                  </>
-                );
-              }
-              return null;
-            })()}
+            <div>{order.website_receipts?.map(r=><p key={r.id}>Subsequent business receipt #{r.id}: {money(r.amount,cur)} · {r.method} · {r.account} · {r.reference} · {r.business_date?.slice(0,10)} · {r.staff} {r.reversed_date?'Reversed '+r.reversed_date+' '+r.reversal_reason:''} {r.tendered!=null?'Tendered '+money(r.tendered,cur)+' / change '+money(r.change_given,cur):''}</p>)}</div>
+            {order.customer_id&&(()=>{const snap=typeof order.credit_balance_snapshot==='string'?JSON.parse(order.credit_balance_snapshot):order.credit_balance_snapshot;return snap?<div><p>Previous credit balance at sale: {money(snap.before,cur)}</p><p>Credit balance after this sale: {money(snap.after,cur)}</p><p>Later payments/returns appear in customer history and do not rewrite this receipt.</p></div>:<p>Original customer balance snapshot unavailable. Today's balance is not presented as the balance at this sale.</p>})()}
 
             <div className="my-2 border-t border-dashed border-slate-400" />
 

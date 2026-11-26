@@ -13,6 +13,7 @@ router.get('/', orderController.listOrders);
 router.get('/:id', requireBill, orderController.getOrder);
 router.get('/:id/returns', requireBill, orderController.getReturns);
 router.get('/:id/return-items', requireBill, requirePermission('refunds'), orderController.getReturnItems);
+router.post('/:id/credit-return-quote',requireBill,requirePermission('refunds'),async(req,res)=>{const db=await require('../config/db').getConnection();try{await db.beginTransaction();const data=await require('../models/creditReturnFunding').quote(db,req.params.id,req.body.return_items,req.body.new_total);await db.commit();res.json({data})}catch(e){await db.rollback();res.status(400).json({message:e.message})}finally{db.release()}});
 router.post('/:id/warranty/:itemId',restrictTo('owner','admin'),async(req,res)=>{
  const db=require('../config/db'),connection=await db.getConnection();
  try{
@@ -61,8 +62,8 @@ router.post('/:id/refund-allocation', restrictTo('owner'), async (req,res,next)=
   finally{connection.release()}
 });
 router.post('/checkout', orderController.checkout);
-router.post('/return-exchange', requirePermission('refunds'), orderController.returnExchange);
-router.post('/:id/refund', requirePermission('refunds'), orderController.refundOrder);
+router.post('/return-exchange', requirePermission('refunds'),(req,res,next)=>{if(require('../middleware/salesScope').unrestricted(req.user)||req.salesBills?.some(o=>Number(o.id)===Number(req.body.original_order_id)))return next();res.status(403).json({message:'Owner or administrator access required for this original bill'});}, orderController.returnExchange);
+router.post('/:id/refund', requireBill,requirePermission('refunds'), orderController.refundOrder);
 router.put('/:id/fulfilment',async(req,res)=>{if(req.body.correction&&!require('../middleware/salesScope').unrestricted(req.user))return res.status(403).json({message:'Owner/admin required for corrections'});try{await require('../services/orderProgress').transition(require('../config/db'),req.params.id,req.body.status,req.user,{reason:req.body.notes,correction:req.body.correction===true});res.json({success:true})}catch(e){res.status(400).json({message:e.message})}});
 router.post('/:id/accept', orderController.acceptOrder);
 router.post('/:id/reject', orderController.rejectOrder);

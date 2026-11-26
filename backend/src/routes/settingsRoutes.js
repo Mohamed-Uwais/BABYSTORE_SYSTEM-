@@ -3,6 +3,8 @@ const router = express.Router();
 const settingsController = require('../controllers/settingsController');
 const contentController = require('../controllers/contentController');
 const { upload } = require('../middleware/uploadMiddleware');
+router.get('/operations',async(req,res,next)=>{try{res.json({data:await require('../models/releaseSettings').read()})}catch(e){next(e)}});
+router.put('/operations',require('../middleware/authMiddleware').restrictTo('owner'),async(req,res)=>{try{res.json({data:await require('../models/releaseSettings').save(req.body,req.user.id)})}catch(e){res.status(400).json({message:e.message})}});
 
 router.get('/', settingsController.getSettings);
 router.get('/label-variants', async (req, res) => {

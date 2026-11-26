@@ -19,3 +19,6 @@ test('unknown cost and unresolved return suppress definitive net; duplicate fact
  assert.equal(summarize([{...event,fifo_cost:50,needs_reconciliation:true}]).days[0].net_after_recorded_expenses,null);
  assert.throws(()=>summarize([event,event]),/Duplicate/);
 });
+test('business-retained delivery income contributes to net separately; courier-retained delivery never becomes income',()=>{
+ const r=summarize([{key:'sale',date:'2026-11-26',business_received:5500,merchandise_received:4900,delivery_received:600,fifo_cost:2000},{key:'own-delivery',date:'2026-11-26',business_received:-400,expenses:400},{key:'external-retained',date:'2026-11-26',retained_delivery:600}]).days[0];assert.equal(r.gross_profit,2900);assert.equal(r.net_after_recorded_expenses,3100);assert.equal(r.business_received,5100);
+});

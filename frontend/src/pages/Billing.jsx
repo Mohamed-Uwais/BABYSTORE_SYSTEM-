@@ -90,6 +90,7 @@ export default function Billing() {
   const [selectedZone, setSelectedZone] = useState('');
   const [deliveryQuoteError,setDeliveryQuoteError]=useState('');
   const [deliveryFee, setDeliveryFee] = useState(0);
+  const [deliveryOverride,setDeliveryOverride]=useState(null);
   const [receiverName, setReceiverName] = useState('');
   const [receiverPhone, setReceiverPhone] = useState('');
   const [receiverAddress, setReceiverAddress] = useState('');
@@ -121,8 +122,10 @@ export default function Billing() {
   const [returnItems, setReturnItems] = useState([]);
   const [returnSelections, setReturnSelections] = useState([]);
   const [returnRefundMethod, setReturnRefundMethod] = useState('cash');
+  const [returnBusinessDate,setReturnBusinessDate]=useState(()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()));
   const [returnProcessing, setReturnProcessing] = useState(false);
   const [returnResult, setReturnResult] = useState(null);
+  const [creditReturnQuote,setCreditReturnQuote]=useState(null),[creditReturnQuoteError,setCreditReturnQuoteError]=useState('');
 
   useEffect(() => {
     const qId = searchParams.get('from_quotation');
@@ -316,6 +319,7 @@ export default function Billing() {
       const r = await client.get(`/orders/${order.id}/return-items`);
       setReturnItems(r.data.data || []);
       setReturnSelections([]);
+      if(r.data.data?.some(i=>i.credit_returns_no_cash)){setReturnRefundMethod('store_credit');const id=r.data.data[0]?.credit_customer_id;if(id){const profile=await client.get('/customers/'+id);setCustomer(profile.data.data);setCustomerMode('existing');setPhoneInput(profile.data.data.phone||'');}}
     } catch { setReturnItems([]); }
   }
 
@@ -340,7 +344,7 @@ export default function Billing() {
       variant_label: s.variant_label,
       unit_price: s.unit_price,
       quantity: s.quantity,
-      order_item_id: s.order_item_id,restock:s.restock!==false,
+      order_item_id: s.order_item_id,restock:s.restock!==false,disposition:s.disposition,
       isReturn: true,
     }));
     setCart(prev => [...prev.filter(l => !l.isReturn), ...negativeLines]);
@@ -358,6 +362,7 @@ export default function Billing() {
   );
   async function processReturn() {
     if (submissionBusy.current) return;
+    if(returnItems.some(i=>i.credit_returns_no_cash)&&!creditReturnQuote){setError(creditReturnQuoteError||'Wait for the original credit-return allocation preview');return;}
     submissionBusy.current = true;
     setError('');
     setReturnProcessing(true);
@@ -366,14 +371,15 @@ export default function Billing() {
       const newLines = cart.filter(l => !l.isReturn);
 
       const returnPayload = {
-        original_order_id: returnOrder.id,
-        return_items: returnLines.map(l => ({ order_item_id: l.order_item_id, quantity: l.quantity, restock:l.restock!==false, reason: 'Customer return' })),
-        refund_method: netTotal < 0 ? returnRefundMethod : 'none',
+        original_order_id: returnOrder.id,business_date:returnBusinessDate,
+        return_items: returnLines.map(l => ({ order_item_id: l.order_item_id, quantity: l.quantity, restock:l.restock!==false, disposition:l.disposition, reason: 'Customer return' })),
+        refund_method: returnItems.some(i=>i.credit_returns_no_cash)?'store_credit':netTotal < 0 ? returnRefundMethod : 'none',
         customer_id: customer?.id || null,
+        expected_credit_return:creditReturnQuote||undefined,
       };
 
       if (newLines.length > 0) {
-        const exchangeDiscount = promoDiscount + manualDiscount + returnTotal;
+        const exchangeDiscount = promoDiscount + manualDiscount + (creditReturnEnabled?Number(creditReturnQuote?.applied_credit||0):returnTotal);
         const exchangeGrandTotal = Math.max(0, newItemsTotal - exchangeDiscount + effectiveDeliveryFee);
         const exchangePayments = exchangeGrandTotal <= 0
           ? [{ payment_method: 'cash', amount: 0 }]
@@ -407,7 +413,8 @@ export default function Billing() {
         setReceiptOrderId(returnRes.data.data.replacement.orderId);
       }
       const refundAmt = returnRes.data.data.refund_total;
-      if (netTotal < 0) {
+      if(returnRes.data.data.credit_return_policy){toast.success(`Credit return saved. Original debt reduced ${money(returnRes.data.data.debt_relief)}; held balance ${money(returnRes.data.data.residual_amount||0)}. No cash refund.`);}
+      else if (netTotal < 0) {
         toast.success(`Return processed! Refund: Rs. ${Math.abs(netTotal).toFixed(2)} via ${returnRefundMethod === 'store_credit' ? 'credit reduction' : 'cash'}`);
       } else if (newLines.length > 0) {
         toast.success('Exchange complete!');
@@ -502,22 +509,27 @@ export default function Billing() {
     if (manualDiscountType === 'percentage') return Math.min(subtotal * v / 100, subtotal);
     return Math.min(v, subtotal);
   }, [subtotal, manualDiscountType, manualDiscountValue]);
-  const effectiveDeliveryFee = freeDelivery ? 0 : deliveryFee;
+  const effectiveDeliveryFee = returnMode&&cart.every(l=>l.isReturn)?0:deliveryOverride?Number(deliveryOverride.amount):freeDelivery ? 0 : deliveryFee;
   const applicablePromo = returnMode && newItemsTotal === 0 ? 0 : promoDiscount;
   const applicableManual = returnMode && newItemsTotal === 0 ? 0 : manualDiscount;
   const redemption=customer && !returnMode && !wholesaleMode ? Number(redeemPoints)||0 : 0;
-  const grandTotal = returnMode ? newItemsTotal - applicablePromo - applicableManual + effectiveDeliveryFee - returnTotal : subtotal - promoDiscount - manualDiscount - redemption + effectiveDeliveryFee;
+  const creditReturnEnabled=returnMode&&returnItems.some(i=>i.credit_returns_no_cash);
+  const grandTotal = returnMode ? (creditReturnEnabled?Math.max(0,newItemsTotal - applicablePromo - applicableManual + effectiveDeliveryFee - Number(creditReturnQuote?.applied_credit||0)):newItemsTotal - applicablePromo - applicableManual + effectiveDeliveryFee - returnTotal) : subtotal - promoDiscount - manualDiscount - redemption + effectiveDeliveryFee;
   const externalCOD = fulfillment==='delivery' && deliveryMethod!=='self_delivery';
-  const payments = useMemo(()=>externalCOD ? [{method:'cod',amount:Math.max(0,grandTotal).toFixed(2)}] : draftPayments,[externalCOD,grandTotal,draftPayments]);
+  const courierCustomerCredit=Math.max(0,Math.min(grandTotal,Number(draftPayments.find(p=>p.method==='pay_later')?.amount||0)));
+  const payments = useMemo(()=>externalCOD ? [{method:'cod',amount:Math.max(0,grandTotal-courierCustomerCredit).toFixed(2)},...(courierCustomerCredit?[{method:'pay_later',amount:courierCustomerCredit.toFixed(2)}]:[])] : draftPayments,[externalCOD,grandTotal,draftPayments,courierCustomerCredit]);
   const netTotal = newItemsTotal - applicablePromo - applicableManual + effectiveDeliveryFee - returnTotal;
+  const creditReturnKey=JSON.stringify(cart.filter(l=>l.isReturn).map(l=>({order_item_id:l.order_item_id,quantity:l.quantity}))),creditReturnNewTotal=cart.some(l=>!l.isReturn)?Math.max(0,newItemsTotal-applicablePromo-applicableManual+effectiveDeliveryFee):0;
+  useEffect(()=>{setCreditReturnQuote(null);setCreditReturnQuoteError('');if(!creditReturnEnabled||!returnOrder?.id||creditReturnKey==='[]')return;const controller=new AbortController(),timer=setTimeout(()=>client.post('/orders/'+returnOrder.id+'/credit-return-quote',{return_items:JSON.parse(creditReturnKey),new_total:creditReturnNewTotal},{signal:controller.signal}).then(r=>{if(!controller.signal.aborted)setCreditReturnQuote(r.data.data)}).catch(e=>{if(!controller.signal.aborted)setCreditReturnQuoteError(e.response?.data?.message||'Credit-return preview unavailable')}),250);return()=>{clearTimeout(timer);controller.abort()}},[creditReturnEnabled,returnOrder?.id,creditReturnKey,creditReturnNewTotal]);
 
   function handleZoneChange(zoneId){setSelectedZone(zoneId);}
   useEffect(()=>{
-    if(fulfillment==='pickup'){setDeliveryFee(0);setDeliveryBreakdown(null);setDeliveryQuoteError('');return;}
+    if(returnMode&&cart.every(l=>l.isReturn)){setDeliveryQuoteError('');setDeliveryBreakdown(null);return;}
+    if(fulfillment==='pickup'){setDeliveryFee(0);setDeliveryOverride(null);setDeliveryBreakdown(null);setDeliveryQuoteError('');return;}
     const controller=new AbortController();setDeliveryQuoteError('Checking parcel weight and delivery rate…');
     client.post('/delivery/quote',{zone_id:selectedZone,courier_id:getSelectedCourier()?.id,items:cart.filter(l=>!l.isReturn).map(l=>({variant_id:l.variant_id,quantity:l.quantity}))},{signal:controller.signal}).then(r=>{if(controller.signal.aborted)return;setDeliveryFee(Number(r.data.data.total_fee));setDeliveryBreakdown(r.data.data);setDeliveryQuoteError('');}).catch(e=>{if(!controller.signal.aborted){setDeliveryQuoteError(e.response?.data?.message||'Cannot calculate delivery');setDeliveryBreakdown(null);}});
     return()=>controller.abort();
-  },[fulfillment,deliveryMethod,selectedZone,cart]);
+  },[fulfillment,deliveryMethod,selectedZone,cart,returnMode]);
 
   const paidSoFar = useMemo(
     () => payments.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0),
@@ -657,7 +669,7 @@ export default function Billing() {
 
   const hasPayLater = payments.some((p) => p.method === 'pay_later');
   const hasStoreCredit = payments.some((p) => p.method === 'store_credit');
-  const payLaterBlocked = hasPayLater && (!customer || customerMode === 'walkin' || customer.customer_type !== 'loyalty');
+  const payLaterBlocked = hasPayLater && (!customer || customerMode === 'walkin' || customer.customer_type === 'courier');
   const storeCreditBlocked = payLaterBlocked;
 
   const deliveryFieldsValid = fulfillment === 'pickup' || (
@@ -682,7 +694,7 @@ export default function Billing() {
     setFulfillment(bill.fulfillment);
     setDeliveryMethod(bill.deliveryMethod);
     setSelectedZone(bill.selectedZone);
-    setDeliveryFee(bill.deliveryFee);
+    setDeliveryFee(bill.deliveryFee);setDeliveryOverride(bill.deliveryOverride||null);
     setReceiverName(bill.receiverName);
     setReceiverPhone(bill.receiverPhone);
     setReceiverAddress(bill.receiverAddress);
@@ -698,10 +710,10 @@ export default function Billing() {
     setReturnOrder(bill.returnOrder);
     setReturnItems(bill.returnItems);
     setReturnSelections(bill.returnSelections);
-    setReturnRefundMethod(bill.returnRefundMethod);
+    setReturnRefundMethod(bill.returnRefundMethod);setReturnBusinessDate(bill.returnBusinessDate||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()));
     setLastRemoved(null);setSearch('');setSuccessOrder(null);
   }
-  const billSnapshot = useMemo(()=>({redeemPoints,cart, customerMode, phoneInput, customer, newCustomerName, registerAsLoyalty, payments, splitMode, fulfillment, deliveryMethod, selectedZone, deliveryFee, receiverName, receiverPhone, receiverAddress, deliveryNotes, trackingNumber, wholesaleMode, fromQuotation, couponCode, couponApplied, manualDiscountType, manualDiscountValue, returnMode, returnOrder, returnItems, returnSelections, returnRefundMethod}),[redeemPoints,cart, customerMode, phoneInput, customer, newCustomerName, registerAsLoyalty, payments, splitMode, fulfillment, deliveryMethod, selectedZone, deliveryFee, receiverName, receiverPhone, receiverAddress, deliveryNotes, trackingNumber, wholesaleMode, fromQuotation, couponCode, couponApplied, manualDiscountType, manualDiscountValue, returnMode, returnOrder, returnItems, returnSelections, returnRefundMethod]);
+  const billSnapshot = useMemo(()=>({redeemPoints,cart, customerMode, phoneInput, customer, newCustomerName, registerAsLoyalty, payments, splitMode, fulfillment, deliveryMethod, selectedZone, deliveryFee, deliveryOverride, receiverName, receiverPhone, receiverAddress, deliveryNotes, trackingNumber, wholesaleMode, fromQuotation, couponCode, couponApplied, manualDiscountType, manualDiscountValue, returnMode, returnOrder, returnItems, returnSelections, returnRefundMethod,returnBusinessDate}),[redeemPoints,cart, customerMode, phoneInput, customer, newCustomerName, registerAsLoyalty, payments, splitMode, fulfillment, deliveryMethod, selectedZone, deliveryFee, deliveryOverride, receiverName, receiverPhone, receiverAddress, deliveryNotes, trackingNumber, wholesaleMode, fromQuotation, couponCode, couponApplied, manualDiscountType, manualDiscountValue, returnMode, returnOrder, returnItems, returnSelections, returnRefundMethod,returnBusinessDate]);
   useEffect(()=>{
     try {
       const draft=JSON.parse(sessionStorage.getItem(draftKey)||'null');
@@ -850,6 +862,7 @@ export default function Billing() {
         })),
         fulfillment_type: effectiveFulfillment,
         delivery_fee: Number(effectiveDeliveryFee) || 0,
+        delivery_override:deliveryOverride?{reason:deliveryOverride.reason}:undefined,
         delivery_zone_id: selectedZone || null,
         delivery_address: receiverAddress || null,
         notes: deliveryNotes || null,
@@ -907,7 +920,7 @@ export default function Billing() {
     setFulfillment('pickup');
     setDeliveryMethod('self_delivery');
     setSelectedZone('');
-    setDeliveryFee(0);
+    setDeliveryFee(0);setDeliveryOverride(null);
     setReceiverName('');
     setReceiverPhone('');
     setReceiverAddress('');
@@ -933,7 +946,7 @@ export default function Billing() {
     setFulfillment(f);
     if (f === 'pickup') {
       setSelectedZone('');
-      setDeliveryFee(0);
+      setDeliveryFee(0);setDeliveryOverride(null);
       setDeliveryBreakdown(null);
     }
   }
@@ -1137,7 +1150,7 @@ export default function Billing() {
                         {customer.full_name || 'Unnamed'} · {customer.phone}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {customer.customer_type === 'loyalty' ? 'Loyalty member' : 'Walk-in (registered)'} ·{' '}
+                        {customer.customer_type !== 'courier' ? 'Loyalty member' : 'Courier account'} ·{' '}
                         {customer.loyalty_points_balance} pts
                         {Number(customer.credit_balance) > 0 && <> · <span className="font-medium text-red-600 dark:text-red-400">Owes <span className="font-mono">{money(customer.credit_balance)}</span></span></>}
                         {Number(customer.credit_balance) < 0 && <> · <span className="font-medium text-emerald-600 dark:text-emerald-400">Credit <span className="font-mono">{money(Math.abs(customer.credit_balance))}</span></span></>}
@@ -1265,10 +1278,7 @@ export default function Billing() {
                         <input type="text" value={newCustomerName} onChange={(e) => setNewCustomerName(e.target.value)}
                           placeholder="Name (optional)"
                           className="mb-2 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm outline-none focus:border-brand-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white" />
-                        <label className="mb-2 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-                          <input type="checkbox" checked={registerAsLoyalty} onChange={(e) => setRegisterAsLoyalty(e.target.checked)} className="rounded" />
-                          Register as loyalty member
-                        </label>
+                        <p className="mb-2 text-xs text-slate-600">Saved customers earn loyalty points. Anonymous walk-in sales create no profile.</p>
                         <button onClick={createCustomer}
                           className="w-full rounded-lg bg-brand-600 py-1.5 text-sm font-medium text-white hover:bg-brand-700 active:scale-[0.98]">
                           Save customer
@@ -1296,7 +1306,7 @@ export default function Billing() {
 
             {customer && !wholesaleMode && !returnMode && <label className="block">Redeem loyalty points (1,000–10,000)
               <input type="number" min="0" max={Math.min(10000,customer.loyalty_points_balance)} value={redeemPoints} onChange={e=>setRedeemPoints(e.target.value)}/></label>}
-            {externalCOD && <p className="mb-5">Courier collects {money(Math.max(0,grandTotal))} on delivery. A saved customer and tracking number are required.</p>}
+            {externalCOD && <div className="mb-5"><p>Courier collects {money(Math.max(0,grandTotal-courierCustomerCredit))} on delivery. A saved customer and tracking number are required.</p><label className="block mt-2 text-sm">Separate customer credit (owed to store)<input type="number" min="0" max={Math.max(0,grandTotal)} step="0.01" value={draftPayments.find(p=>p.method==='pay_later')?.amount||''} onChange={e=>setDraftPayments(p=>[...p.filter(x=>x.method!=='pay_later'),{method:'pay_later',amount:e.target.value}])} className="ml-2 rounded border p-2 dark:bg-slate-900" /></label></div>}
             {/* Payments */}
             {cart.length > 0 && !externalCOD && (
               <section className="mb-5">
@@ -1510,6 +1520,7 @@ export default function Billing() {
                             placeholder="0.00" min="0" step="50"
                             className="w-28 ml-auto rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-right font-mono text-sm outline-none transition focus:border-brand-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white" />
                         </div>
+                        {['owner','admin'].includes(user?.role)&&!returnMode&&<div className="mt-2 text-xs"><button type="button" className="underline" onClick={()=>{const amount=window.prompt('Authorised customer delivery charge (LKR)',String(effectiveDeliveryFee));if(amount===null)return;const value=Number(amount);if(!Number.isFinite(value)||value<0||Math.abs(Math.round(value*100)-value*100)>0.000001){toast.error('Enter a nonnegative amount with at most two decimals');return;}const reason=window.prompt('Reason for overriding the calculated delivery charge');if(reason?.trim())setDeliveryOverride({amount:value,reason});}}>Authorise delivery charge override</button>{deliveryOverride&&<p>Override {money(deliveryOverride.amount)} · {deliveryOverride.reason} <button type="button" className="underline" onClick={()=>setDeliveryOverride(null)}>Use calculated charge</button></p>}</div>}
                         {deliveryMethod === 'self_delivery' && deliveryBreakdown && totalQty > 0 && (
                           <p className="mt-1 text-[10px] text-slate-400">
                             {deliveryBreakdown.total_grams} g including packaging · {deliveryBreakdown.billable_kg} kg · Rate #{deliveryBreakdown.rate_id}
@@ -1709,14 +1720,16 @@ export default function Billing() {
 
             {returnMode ? (
               <>
-                {netTotal < 0 && (
+                {creditReturnEnabled&&<label className="block mb-2 text-xs">Actual return business date<input type="date" value={returnBusinessDate} onChange={e=>setReturnBusinessDate(e.target.value)} className="ml-2 border rounded p-2 dark:bg-slate-900" /></label>}
+                {creditReturnEnabled&&<div className="mb-3 rounded border p-3 text-xs" role="status"><p>Credit invoice: exchange or balance reduction only. No cash refund.</p>{creditReturnQuote?<><p>Original debt reduction {money(creditReturnQuote.debt_relief)} · surplus credit {money(creditReturnQuote.paid_credit)} · courier-backed pending {money(creditReturnQuote.pending_courier_credit||0)}</p><p>Debt reduction is not exchange funding. Paid credit applied {money(creditReturnQuote.applied_credit)} · held balance {money(creditReturnQuote.stored_credit)}</p><p>New payment now {money(creditReturnQuote.amount_due)}. Original and replacement remain linked. Courier-backed surplus is not a business receipt until remitted.</p></>:<p>{creditReturnQuoteError||'Checking original payments and return allocation…'}</p>}</div>}
+                {netTotal < 0 && !creditReturnEnabled && (
                   <div className="mb-3">
                     <p className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">Refund method</p>
                     <div className="flex gap-2">
-                      <button onClick={() => setReturnRefundMethod('cash')}
+                      {!creditReturnEnabled&&<button onClick={() => setReturnRefundMethod('cash')}
                         className={`flex-1 rounded-lg border-2 px-3 py-2 text-xs font-medium transition ${returnRefundMethod === 'cash' ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-900/20 dark:text-brand-300' : 'border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400'}`}>
                         Cash Refund
-                      </button>
+                      </button>}
                       <button onClick={() => setReturnRefundMethod('store_credit')}
                         className={`flex-1 rounded-lg border-2 px-3 py-2 text-xs font-medium transition ${returnRefundMethod === 'store_credit' ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-900/20 dark:text-brand-300' : 'border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400'}`}>
                         Reduce Credit
@@ -1724,14 +1737,14 @@ export default function Billing() {
                     </div>
                   </div>
                 )}
-                <button onClick={processReturn} disabled={returnProcessing || cart.filter(l => l.isReturn).length === 0}
+                <button onClick={processReturn} disabled={returnProcessing || cart.filter(l => l.isReturn).length === 0||(creditReturnEnabled&&!creditReturnQuote)}
                   className="w-full rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 py-3 text-sm font-semibold text-white shadow-md transition-all hover:shadow-lg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none">
                   {returnProcessing ? (
                     <span className="flex items-center justify-center gap-2">
                       <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
                       Processing...
                     </span>
-                  ) : netTotal < 0 ? `Process Return — Refund ${money(Math.abs(netTotal))}` : netTotal > 0 ? `Complete Exchange — Pay ${money(netTotal)}` : 'Process Even Exchange'}
+                  ) : creditReturnEnabled?(cart.some(l=>!l.isReturn)?`Confirm exchange — pay ${money(creditReturnQuote?.amount_due||0)}`:'Confirm credit-balance reduction'):netTotal < 0 ? `Process Return — Refund ${money(Math.abs(netTotal))}` : netTotal > 0 ? `Complete Exchange — Pay ${money(netTotal)}` : 'Process Even Exchange'}
                 </button>
               </>
             ) : (
@@ -1832,8 +1845,8 @@ export default function Billing() {
                                 Ordered: {item.quantity} · Returned: {item.already_returned} · Returnable: {item.returnable}
                               </p>
                             </div>
-                            {sel && <label>Disposition <select value={sel.restock===false?'hold':'stock'} onChange={e=>setReturnSelections(prev=>prev.map(x=>x.order_item_id===sel.order_item_id?{...x,restock:e.target.value==='stock'}:x))}>
-                              <option value="stock">Saleable</option><option value="hold">Damaged / quarantine</option></select></label>}
+                            {sel && <label>Disposition <select value={sel.restock===false?(sel.disposition||'quarantine'):'stock'} onChange={e=>setReturnSelections(prev=>prev.map(x=>x.order_item_id===sel.order_item_id?{...x,restock:e.target.value==='stock',disposition:e.target.value==='stock'?'saleable':e.target.value}:x))}>
+                              <option value="stock">Saleable</option><option value="quarantine">Held in quarantine</option><option value="disposed">Disposed / not held</option></select></label>}
                             {item.returnable > 0 && item.remaining_refund_cents!=null && (
                               <div className="flex items-center gap-2">
                                 <input type="number" min="0" max={item.returnable} value={sel?.quantity || 0}

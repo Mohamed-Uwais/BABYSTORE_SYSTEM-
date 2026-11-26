@@ -42,7 +42,7 @@ function setup({ failItem = false, lockAvailable = true } = {}) {
           return [{}];
         }
         if (sql.includes('SELECT po.*')) return [[{ id: highest }]];
-        if (sql.includes('FROM purchase_receipt_charges')||sql.includes('FROM purchase_payments'))return [[]];
+        if (['FROM purchase_receipt_charges','FROM purchase_payments','FROM purchase_receipt_exceptions','FROM purchase_obligation_adjustments','FROM purchase_late_costs'].some(table=>sql.includes(table)))return [[]];
         if (sql.includes('SELECT poi.*')) return [[]];
         throw new Error(`Unexpected SQL: ${sql}`);
       },

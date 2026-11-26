@@ -1,3 +1,4 @@
+import {AnalyticsWorkspace,ReportRefreshControl} from '../components/ReleaseControls';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -90,9 +91,9 @@ export default function Dashboard() {
 
   if(summary?.restricted)return <PageWrapper><section className="p-6 space-y-4"><h1>Today’s permitted sales</h1><p>Asia/Colombo · Newest complete bills up to Rs.51,785</p><p>{summary.today.orders} bills · {money(summary.today.revenue)}</p><table className="w-full"><tbody>{recentOrders.map(o=><tr key={o.id}><td>{o.order_number}</td><td>{money(o.grand_total)}</td></tr>)}</tbody></table></section></PageWrapper>;
   const kpiCards = [
-    { label: "Today's Revenue", value: Number(summary?.today?.revenue || 0), prefix: 'Rs. ', sub: `${summary?.today?.orders || 0} orders`, accent: 'from-brand-500 to-brand-600', iconBg: 'bg-brand-100 dark:bg-brand-900/30' },
-    { label: 'This Week', value: Number(summary?.week?.revenue || 0), prefix: 'Rs. ', sub: `${summary?.week?.orders || 0} orders`, accent: 'from-cyan-500 to-cyan-600', iconBg: 'bg-cyan-100 dark:bg-cyan-900/30' },
-    { label: 'This Month', value: Number(summary?.month?.revenue || 0), prefix: 'Rs. ', sub: summary?.month?.revenue_growth !== null ? `${summary.month.revenue_growth > 0 ? '+' : ''}${summary.month.revenue_growth}% vs last month` : `${summary?.month?.orders || 0} orders`, accent: 'from-emerald-500 to-emerald-600', iconBg: 'bg-emerald-100 dark:bg-emerald-900/30' },
+    { label: "Today's transaction value", value: Number(summary?.today?.revenue || 0), prefix: 'Rs. ', sub: `${summary?.today?.orders || 0} orders`, accent: 'from-brand-500 to-brand-600', iconBg: 'bg-brand-100 dark:bg-brand-900/30' },
+    { label: 'Week transaction value', value: Number(summary?.week?.revenue || 0), prefix: 'Rs. ', sub: `${summary?.week?.orders || 0} orders`, accent: 'from-cyan-500 to-cyan-600', iconBg: 'bg-cyan-100 dark:bg-cyan-900/30' },
+    { label: 'Month transaction value', value: Number(summary?.month?.revenue || 0), prefix: 'Rs. ', sub: summary?.month?.revenue_growth !== null ? `${summary.month.revenue_growth > 0 ? '+' : ''}${summary.month.revenue_growth}% vs last month` : `${summary?.month?.orders || 0} orders`, accent: 'from-emerald-500 to-emerald-600', iconBg: 'bg-emerald-100 dark:bg-emerald-900/30' },
     { label: 'Low Stock Alerts', value: summary?.low_stock_count || 0, sub: `${summary?.active_products || 0} active products`, accent: summary?.low_stock_count > 0 ? 'from-red-500 to-red-600' : 'from-slate-400 to-slate-500', iconBg: summary?.low_stock_count > 0 ? 'bg-red-100 dark:bg-red-900/30' : 'bg-slate-100 dark:bg-slate-800' },
   ];
 
@@ -101,6 +102,7 @@ export default function Dashboard() {
 
   return (
     <PageWrapper className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <AnalyticsWorkspace/><ReportRefreshControl/>
       <div className="mx-auto max-w-[1440px] p-4 lg:p-6">
 
         {/* Page header with greeting */}

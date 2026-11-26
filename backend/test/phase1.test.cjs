@@ -81,6 +81,7 @@ function orderHarness({ stock = 10, failInsert = false, deducted = 0 } = {}) {
       if (sql.includes('GET_LOCK')) return [[{ acquired: 1 }]];
       if (sql.includes('RELEASE_LOCK')) return [[{ released: 1 }]];
       if (sql.includes('FROM stock_batches WHERE')) return [[{id:1,quantity_remaining:stock,unit_cost:20}]];
+      if (sql.includes('FROM batch_locations')) return [[]];
       if (sql.includes('SELECT current_stock') || sql.includes('SELECT v.current_stock')) return [[{ current_stock: stock, cost_price: 20 }]];
       if (sql.includes('maxNum')) return [[{ maxNum: 0 }]];
       if (sql.includes('INSERT INTO orders')) { if (failInsert) throw new Error('Injected insert failure'); return [{ insertId: 12 }]; }
@@ -96,7 +97,7 @@ function orderHarness({ stock = 10, failInsert = false, deducted = 0 } = {}) {
       return [{}];
     },
   };
-  return { calls, model: load('../src/models/orderModel.js', { '../utils/applyPromotions': async items=>({totalDiscount:0,appliedPromotions:[],allocations:items.map(()=>({promotion:0,coupon:0}))}), '../config/db': { getConnection: async () => connection }, './customerModel': { addLedgerEntry: async () => {} } }) };
+  return { calls, model: load('../src/models/orderModel.js', { '../services/returnCreditBacking':()=>({snapshot:async()=>({verified:true,maximum_credit:100,source_facts:[]})}), '../utils/applyPromotions': async items=>({totalDiscount:0,appliedPromotions:[],allocations:items.map(()=>({promotion:0,coupon:0}))}), '../config/db': { getConnection: async () => connection }, './customerModel': { addLedgerEntry: async () => {} } }) };
 }
 test('duplicate variant lines cannot oversell their combined stock', async () => {
   const { model, calls } = orderHarness({ stock: 3 });
@@ -165,6 +166,7 @@ test('website checkout applies existing promotions and free delivery to the comm
     '../config/db': {getConnection:async()=>({query:async()=>[[{acquired:1}]],release(){}}), query: async sql => {
       if (sql.includes('SELECT pv.retail_price')) return [[{ retail_price: '100.00', discount_type: 'none', discount_value: 0, product_id: 1 }]];
       if (sql.includes('variant_price_tiers')) return [[]];
+      if (sql.includes('expires_on')) return [[{quantity:0}]];
       if(sql.includes('FROM delivery_kg_rates'))return [[{id:1,first_kg:350,additional_kg:100,packaging_grams:0}]];
       if(sql.includes('SELECT weight_grams,sku'))return [[{weight_grams:100,sku:'TEST'}]];
       if (sql.startsWith('SELECT id FROM customers WHERE REPLACE')) return [[]];
@@ -195,11 +197,11 @@ test('repayment validates the current balance inside the transaction before ledg
   const calls = [];
   const conn = {
     beginTransaction: async () => calls.push('begin'), rollback: async () => calls.push('rollback'), release: () => calls.push('release'),
-    query: async sql => { calls.push(sql); if(sql.includes('credit_receipts'))return [[]]; assert.match(sql, /FOR UPDATE/); return [[{ credit_balance: '50.00' }]]; },
+    query: async sql => { calls.push(sql);if(sql.startsWith('SET TRANSACTION'))return [{}]; if(sql.includes('credit_receipts'))return [[]]; assert.match(sql, /FOR UPDATE/); return [[{ credit_balance: '50.00' }]]; },
   };
   const model = load('../src/models/customerModel.js', { '../config/db': { getConnection: async () => conn }, './financialEngine': {} });
   await assert.rejects(model.recordCreditRepayment(1, 100, '', 1,{order_id:1,method:'cash',account:'Test till',business_receipt_date:'2026-11-21',key:'test-credit-key'}), /exceeds/);
-  assert.equal(calls[0], 'begin');
+  assert.equal(calls[0], 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED');assert.equal(calls[1], 'begin');assert.ok(calls.findIndex(s=>typeof s==='string'&&s.includes('FROM orders'))<calls.findIndex(s=>typeof s==='string'&&s.includes('FROM customers')));
   assert.equal(calls.at(-2), 'rollback');
 });
 

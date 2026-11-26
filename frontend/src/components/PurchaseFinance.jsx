@@ -22,7 +22,7 @@ export default function PurchaseFinance({po,reload}){
  const items=po.items.reduce((s,i)=>s+Number(i.unit_cost_price)*i.quantity,0);
  const charges=po.charges||[],payments=po.payments||[];
  const charge=charges.find(c=>String(c.id)===target);
- const obligation=charge?Number(charge.amount):items+Number(po.transport_charge);
+ const obligation=charge?Number(charge.amount):items+Number(po.transport_charge)+(po.obligation_adjustments||[]).reduce((s,a)=>s+Number(a.amount),0);
  const paid=payments.filter(p=>!p.reversed_at && String(p.charge_id??'')===target).reduce((s,p)=>s+Number(p.amount),0);
  const remaining=Math.round((obligation-paid)*100)/100;
  const money=n=>'Rs. '+Number(n).toFixed(2);
@@ -48,11 +48,11 @@ export default function PurchaseFinance({po,reload}){
  <label>Paying account <input required maxLength={100} value={account} onChange={e=>setAccount(e.target.value)}/></label>
  <label>Paid by <select required value={payer} onChange={e=>setPayer(e.target.value)}><option value="">Select staff</option>{staff.map(u=><option key={u.id} value={u.id}>{u.full_name}</option>)}</select></label>
  <button disabled={busy||(!charge&&(!po.finance_tracked||po.status==='placed'))}>Record payment</button></form>
- {payments.map(p=><p key={p.id}>{p.created_at.slice(0,10)} · Paid by {p.payer} · Recorded by {p.operator_name} · {p.method} · {p.account} · {money(p.amount)} {p.reversed_at ? <span>Reversed by {p.reverser} · {p.reversal_reason}</span> : user?.role==='owner' && <button onClick={()=>{setReverseId(p.id);setReason('')}}>Reverse payment</button>}</p>)}
+ {payments.map(p=><p key={p.id}>{p.created_at.slice(0,10)} · Paid by {p.payer} · Recorded by {p.operator_name} · {p.method} · {p.account} · {money(p.amount)} {p.reversed_at ? <span>Reversed by {p.reverser} · {p.reversal_reason}</span> : ['owner','admin'].includes(user?.role) && <button onClick={()=>{setReverseId(p.id);setReason('')}}>Reverse payment</button>}</p>)}
  {reverseId && <form onSubmit={reverse}><label>Reason for reversing payment #{reverseId} <input value={reason} onChange={e=>setReason(e.target.value)} required maxLength={500}/></label>
  <button disabled={busy}>Confirm reversal</button><button type="button" onClick={()=>setReverseId(null)}>Cancel</button></form>}
  <label>Attach invoice <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;const fd=new FormData();fd.append('invoice',file);try{await client.post('/purchase-orders/'+po.id+'/invoice',fd);setPreview(null);setStatus('Invoice saved')}catch{setStatus('Invoice upload failed')}}}/></label>
  <button onClick={view}>View saved invoice</button>
- {preview && <div>{preview.mime==='application/pdf'?<iframe title="Invoice" src={preview.url}/>:<img alt="Supplier invoice" className="max-h-96" src={preview.url}/>}<a href={preview.url} download={'invoice-'+po.po_number}>Download invoice</a></div>}
+ {preview && <div>{preview.mime==='application/pdf'?<iframe title="Invoice" sandbox="" src={preview.url}/>:<img alt="Supplier invoice" className="max-h-96" src={preview.url}/>}<a href={preview.url} download={'invoice-'+po.po_number}>Download invoice</a></div>}
  {status&&<p role="status">{status}</p>}</section>
 }

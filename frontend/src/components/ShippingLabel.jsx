@@ -1,3 +1,4 @@
+import {useAuth} from '../context/AuthContext';
 import { useEffect, useRef, useState } from 'react';
 import JsBarcode from 'jsbarcode';
 import client from '../api/client';
@@ -7,7 +8,10 @@ function money(n) {
   return `Rs. ${Number(n || 0).toFixed(2)}`;
 }
 
-export default function ShippingLabel({ order, onClose }) {
+export default function ShippingLabel({ order:initialOrder, onClose }) {
+  const {user}=useAuth();const allowed=['owner','admin'].includes(user?.role);
+  const [fullOrder,setFullOrder]=useState(null),[loadError,setLoadError]=useState(''),[parcelCount,setParcelCount]=useState('');
+  const order=fullOrder||initialOrder;
   const toast = useToast();
   const [settings, setSettings] = useState(null);
   const [whatsappBusy, setWhatsappBusy] = useState(false);
@@ -15,15 +19,12 @@ export default function ShippingLabel({ order, onClose }) {
   const trackingBarcodeRef = useRef(null);
   const labelRef = useRef(null);
 
-  useEffect(() => {
-    client.get('/settings').then(r => setSettings(r.data.data)).catch(() => {});
-  }, []);
-
+  useEffect(()=>{if(!allowed)return;Promise.all([client.get('/settings'),client.get('/settings/operations'),client.get('/orders/'+(initialOrder.order_id||initialOrder.id))]).then(([store,ops,bill])=>{setSettings({...store.data.data,...ops.data.data.content});setFullOrder({...initialOrder,...bill.data.data,delivery:{...initialOrder,...(bill.data.data.delivery||{})}})}).catch(e=>setLoadError(e.response?.data?.message||'Authoritative label information unavailable'));},[initialOrder,allowed]);
   const delivery = order?.delivery || order || {};
   const trackingNum = delivery.tracking_number || '';
 
   useEffect(() => {
-    const opts = { format: 'CODE128', width: 1.5, height: 40, displayValue: true, fontSize: 12, font: 'monospace', margin: 5, background: '#ffffff', lineColor: '#000000' };
+    const opts = { format: 'CODE128', width: 1.5, height: 40, displayValue: true, fontSize: 12, font: 'monospace', margin: 16, background: '#ffffff', lineColor: '#000000' };
     if (barcodeRef.current && order?.order_number) {
       try { JsBarcode(barcodeRef.current, order.order_number, opts); } catch {}
     }
@@ -32,94 +33,7 @@ export default function ShippingLabel({ order, onClose }) {
     }
   }, [order, settings, trackingNum]);
 
-  function printLabel() {
-    const content = document.getElementById('shipping-label-print');
-    if (!content) return;
-
-    const barcodeDataUrl = barcodeRef.current?.toDataURL?.() ||
-      (barcodeRef.current?.querySelector?.('image')?.href?.baseVal) || '';
-
-    function getSvgHtml(ref) {
-      if (!ref) return '';
-      if (ref.tagName === 'svg' || ref.tagName === 'SVG') return ref.outerHTML;
-      if (ref.toDataURL) return `<img src="${ref.toDataURL()}" style="max-width:100%;" />`;
-      return '';
-    }
-    const barcodeHtml = getSvgHtml(barcodeRef.current);
-    const trackingBarcodeHtml = getSvgHtml(trackingBarcodeRef.current);
-
-    const store = settings || {};
-    const isPaid = !order.delivery_fee || order.delivery_fee <= 0;
-    const totalItems = order.items?.reduce((s, i) => s + (i.quantity || 1), 0) || 0;
-
-    const win = window.open('', '_blank', 'width=420,height=630');
-    win.document.write(`<!DOCTYPE html><html><head><title>Label - ${order.order_number}</title>
-<style>
-  @page { size: 100mm 150mm; margin: 0; }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: Arial, Helvetica, sans-serif; width: 100mm; height: 150mm; padding: 4mm; }
-  .label { border: 2px solid #000; height: 100%; display: flex; flex-direction: column; }
-  .header { text-align: center; padding: 3mm 3mm 2mm; border-bottom: 2px solid #000; }
-  .header h1 { font-size: 16px; margin-bottom: 1px; }
-  .header p { font-size: 9px; color: #555; }
-  .tracking-bar { text-align: center; padding: 2mm 3mm; border-bottom: 2px solid #000; background: #000; }
-  .tracking-bar .label-text { font-size: 7px; text-transform: uppercase; letter-spacing: 1px; color: #999; }
-  .tracking-bar .number { font-family: monospace; font-size: 18px; font-weight: 900; letter-spacing: 2px; color: #fff; }
-  .tracking-bar .courier { font-size: 8px; color: #999; }
-  .order-bar { display: flex; justify-content: space-between; align-items: center; padding: 2mm 3mm; border-bottom: 1px solid #000; }
-  .order-num { font-family: monospace; font-size: 15px; font-weight: bold; }
-  .cod-badge { font-size: 13px; font-weight: bold; padding: 1mm 3mm; border: 2px solid; border-radius: 3px; }
-  .cod-badge.cod { border-color: #d97706; color: #d97706; background: #fffbeb; }
-  .cod-badge.paid { border-color: #059669; color: #059669; background: #ecfdf5; }
-  .receiver { padding: 3mm; border-bottom: 1px solid #000; flex: 1; }
-  .section-label { font-size: 8px; text-transform: uppercase; color: #888; letter-spacing: 0.5px; margin-bottom: 1mm; }
-  .receiver-name { font-size: 14px; font-weight: bold; margin-bottom: 1mm; }
-  .receiver-phone { font-size: 12px; margin-bottom: 1mm; }
-  .receiver-address { font-size: 11px; line-height: 1.4; color: #333; }
-  .from-section { padding: 2mm 3mm; border-bottom: 1px solid #000; }
-  .from-section p { font-size: 9px; color: #555; }
-  .from-section .name { font-size: 10px; font-weight: bold; color: #000; }
-  .items-bar { padding: 2mm 3mm; border-bottom: 1px solid #000; display: flex; justify-content: space-between; font-size: 10px; }
-  .barcode { text-align: center; padding: 2mm 3mm; }
-  .barcode svg, .barcode img { max-width: 90%; height: auto; }
-  @media print { body { padding: 0; } }
-</style></head><body>
-<div class="label">
-  <div class="header">
-    <h1>${store.store_name || 'LITTORA'}</h1>
-    <p>${[store.phone, store.address_line1, store.city].filter(Boolean).join(' · ')}</p>
-  </div>
-  ${trackingNum ? `<div class="tracking-bar">
-    <p class="label-text">Tracking / Waybill</p>
-    <p class="number">${trackingNum}</p>
-    ${delivery.courier_name ? `<p class="courier">${delivery.courier_name}</p>` : ''}
-  </div>` : ''}
-  <div class="order-bar">
-    <span class="order-num">${order.order_number}</span>
-    <span class="cod-badge ${isPaid ? 'paid' : 'cod'}">${isPaid ? 'PAID' : 'COD ' + money(order.grand_total)}</span>
-  </div>
-  <div class="receiver">
-    <p class="section-label">Deliver To</p>
-    <p class="receiver-name">${delivery.receiver_name || order.customer_name || 'Customer'}</p>
-    <p class="receiver-phone">${delivery.receiver_phone || order.customer_phone || ''}</p>
-    <p class="receiver-address">${delivery.receiver_address || order.delivery_address || ''}</p>
-  </div>
-  <div class="from-section">
-    <p class="section-label">From</p>
-    <p class="name">${store.store_name || 'LITTORA'}</p>
-    <p>${[store.address_line1, store.city].filter(Boolean).join(', ')} ${store.phone ? '· ' + store.phone : ''}</p>
-  </div>
-  <div class="items-bar">
-    <span><strong>${order.items?.length || 0}</strong> items</span>
-    <span><strong>${totalItems}</strong> units</span>
-    <span>Total: <strong>${money(order.grand_total)}</strong></span>
-  </div>
-  <div class="barcode">${trackingNum ? trackingBarcodeHtml : barcodeHtml}</div>
-</div>
-</body></html>`);
-    win.document.close();
-    setTimeout(() => win.print(), 400);
-  }
+  function printLabel(){if(!fullOrder||!settings?.sender_address||!settings?.return_address||!Number.isSafeInteger(Number(parcelCount))||Number(parcelCount)<1){toast.error('Load original payment evidence, configure sender/return addresses and enter actual parcel count first');return;}const win=window.open('','_blank','width=650,height=800');if(!win){toast.error('Allow label previews');return;}win.document.write('<!doctype html><html><head><title>Shipping label</title><style>@page{size:100mm 150mm;margin:4mm}body{font-family:Arial,sans-serif;width:92mm;margin:0;overflow-wrap:anywhere}svg{max-width:100%;height:auto}*{box-sizing:border-box}</style></head><body></body></html>');for(const css of document.querySelectorAll('style,link[rel="stylesheet"]'))win.document.head.append(css.cloneNode(true));win.document.body.append(labelRef.current.cloneNode(true));win.document.close();const button=win.document.createElement('button');button.textContent='Print generic label — courier format / hardware verification pending';button.onclick=()=>win.print();win.document.body.prepend(button);}
 
   async function handleWhatsApp() {
     if (!labelRef.current) return;
@@ -152,7 +66,9 @@ export default function ShippingLabel({ order, onClose }) {
 
   if (!order) return null;
   const store = settings || {};
-  const isPaid = !order.delivery_fee || order.delivery_fee <= 0;
+  const cod=Array.isArray(order.payments)?order.payments.filter(p=>p.payment_method==='cod').reduce((n,p)=>n+Number(p.amount),0):null;
+  const isPaid=cod===0&&order.payment_status==='paid';
+  const paymentLabel=cod>0?'COD '+money(cod):isPaid?'PREPAID':'Payment verification required';
   const totalItems = order.items?.reduce((s, i) => s + (i.quantity || 1), 0) || 0;
 
   return (
@@ -161,7 +77,7 @@ export default function ShippingLabel({ order, onClose }) {
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Shipping Label</h2>
           <div className="flex gap-2">
-            <button onClick={printLabel}
+            <label>Parcel count<input className="w-14 border" type="number" min="1" value={parcelCount} onChange={e=>setParcelCount(e.target.value)}/></label><button onClick={printLabel}
               className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700 active:scale-[0.97]">Print</button>
             <button onClick={handleWhatsApp} disabled={whatsappBusy}
               className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50">
@@ -196,7 +112,7 @@ export default function ShippingLabel({ order, onClose }) {
                 ? 'border-emerald-500 bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400'
                 : 'border-amber-500 bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400'
             }`}>
-              {isPaid ? 'PAID' : `COD ${money(order.grand_total)}`}
+              {paymentLabel}
             </span>
           </div>
 
@@ -218,10 +134,10 @@ export default function ShippingLabel({ order, onClose }) {
           <div className="border-b border-slate-200 px-4 py-2 dark:border-slate-700">
             <p className="mb-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">From</p>
             <p className="text-xs font-medium text-slate-700 dark:text-slate-300">{store.store_name || 'LITTORA'}</p>
-            <p className="text-[10px] text-slate-500">{[store.address_line1, store.city].filter(Boolean).join(', ')} {store.phone ? `· ${store.phone}` : ''}</p>
+            <p className="text-[10px] text-slate-500">{store.sender_address||'Sender address not configured'} {store.phone ? `· ${store.phone}` : ''}</p>
           </div>
 
-          {/* Items summary */}
+          <p className="px-4 py-2 text-xs">Return address: {store.return_address||'Not configured'}</p><p className="px-4 text-xs">Generic Code128; verify courier compatibility and physical readability. Parcel count: {parcelCount||'Not recorded'}.</p>{/* Items summary */}
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2 text-xs dark:border-slate-700">
             <span className="text-slate-500"><b className="text-slate-700 dark:text-slate-300">{order.items?.length || 0}</b> items</span>
             <span className="text-slate-500"><b className="text-slate-700 dark:text-slate-300">{totalItems}</b> units</span>

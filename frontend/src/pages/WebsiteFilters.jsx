@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import client from '../api/client';
 import WebsiteMediaEditor from '../components/WebsiteMediaEditor';
+import {CATEGORY_TEMPLATES} from '../../../shared/categoryFilterTemplates.mjs';
 
 export default function WebsiteFilters() {
   const [categories,setCategories]=useState([]), [category,setCategory]=useState('');
@@ -49,6 +50,8 @@ export default function WebsiteFilters() {
     <p role="status">{message || (busy?'Loading…':'')}</p>
     {category && <fieldset disabled={busy} className="space-y-4">
       <legend className="text-xl font-semibold">Filter definitions</legend>
+      <p>Brand, price and stock filters are already shared with Shop. These buttons add the agreed category fields without replacing saved definitions or assigning unverified product facts. Edit options to match actual packs/products before assigning.</p>
+      {Object.keys(CATEGORY_TEMPLATES).map(key=><button className="mr-3 underline" type="button" key={key} onClick={()=>setDefinitions(old=>[...old,...CATEGORY_TEMPLATES[key].filter(d=>!old.some(x=>x.key===d.key)).map(d=>({...d,options:[...d.options]}))])}>Add {key} fields</button>)}
       {definitions.map((def,index)=><div key={index} className="grid gap-2 rounded border p-4 sm:grid-cols-3">
         <label>Stable key<input className={`${field} w-full`} value={def.key} onChange={e=>edit(index,{key:e.target.value})} placeholder="age_group"/></label>
         <label>Display label<input className={`${field} w-full`} value={def.label} onChange={e=>edit(index,{label:e.target.value})} placeholder="Age group"/></label>

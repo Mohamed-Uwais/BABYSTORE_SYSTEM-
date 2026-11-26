@@ -8,6 +8,7 @@ async function getAllCustomers() {
            COALESCE(SUM(${fin.NET_REVENUE_SUBQUERY}), 0) AS total_spent
     FROM customers c
     LEFT JOIN orders o ON o.customer_id = c.id AND o.status IN ${fin.SETTLED}
+    WHERE c.customer_type<>'courier'
     GROUP BY c.id
     ORDER BY c.created_at DESC
   `);
@@ -23,11 +24,7 @@ async function getCustomerById(id) {
            COALESCE(SUM(sub.net_rev), 0) AS total_spent
     FROM (
       SELECT o.id,
-        (SELECT COALESCE(SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0)), 0)
-         FROM order_items oi WHERE oi.order_id = o.id)
-        - COALESCE((SELECT SUM(r.quantity * oi2.unit_price)
-           FROM order_returns r JOIN order_items oi2 ON oi2.id = r.order_item_id
-           WHERE r.order_id = o.id), 0) AS net_rev
+        ${fin.NET_REVENUE_SUBQUERY} AS net_rev
       FROM orders o
       WHERE o.customer_id = ? AND o.status IN ${fin.SETTLED}
     ) sub
@@ -109,7 +106,9 @@ async function recordCreditRepayment(customerId, amount, notes, createdBy, optio
   const hash=require('../utils/checkoutRequest').requestHash({customerId,cents,notes,order_id,method,account,date});
   const connection=await db.getConnection();
   try{
+    await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     await connection.beginTransaction();
+    await connection.query('SELECT id FROM orders WHERE id=? AND customer_id=? FOR UPDATE',[order_id,customerId]);
     const [[customer]]=await connection.query('SELECT credit_balance FROM customers WHERE id=? FOR UPDATE',[customerId]);
     if(!customer)throw Error('Customer not found');
     const requestKey=createdBy+':'+key;
@@ -124,11 +123,17 @@ async function recordCreditRepayment(customerId, amount, notes, createdBy, optio
       (SELECT COALESCE(SUM(amount),0) FROM credit_receipts r WHERE order_id=o.id AND NOT EXISTS(SELECT 1 FROM credit_receipt_reversals rev WHERE rev.receipt_id=r.id)) AS repaid,
       (SELECT IF(COUNT(*)=COUNT(fifo_cost_total),SUM(fifo_cost_total),NULL) FROM order_items WHERE order_id=o.id) AS fifo
       FROM orders o WHERE o.id=? AND o.customer_id=? FOR UPDATE`,[order_id,customerId]);
-    if(!order||!order.credit||['cancelled','refunded','partially_refunded'].includes(order.status))throw Error('Select an outstanding original credit bill');
+    if(!order||!order.credit||order.status==='cancelled')throw Error('Select an outstanding original credit bill');
+    const returnFunding=await require('./creditReturnFunding').journals(connection,order_id);
+    if(['refunded','partially_refunded'].includes(order.status)&&!returnFunding.length)throw Error('Historical credit returns require original paid/debt allocation reconciliation');
     const [[legacy]]=await connection.query("SELECT id FROM customer_ledger WHERE customer_id=? AND entry_type='credit_repaid' AND reference_type='manual' LIMIT 1",[customerId]);
     if(legacy)throw Error('Historical repayments need bill allocation reconciliation before collecting against this bill');
-    if(cents>moneyCents(order.credit,'bill credit')-moneyCents(order.repaid,'prior payments'))throw Error('Repayment exceeds remaining bill debt');
-    const merchandise=Math.max(0,Math.round((Number(order.grand_total)-Number(order.delivery_fee))*100));
+    if(cents>moneyCents(order.credit,'bill credit')-moneyCents(order.repaid,'prior payments')-returnFunding.reduce((n,r)=>n+moneyCents(r.debt_relief,'return debt relief'),0))throw Error('Repayment exceeds remaining bill debt');
+    let merchandise=Math.max(0,Math.round((Number(order.grand_total)-Number(order.delivery_fee))*100)),allocated,recognizedCost;
+    const snapshot=typeof order.credit_balance_snapshot==='string'?JSON.parse(order.credit_balance_snapshot):order.credit_balance_snapshot;
+    if(returnFunding.length){const state=await require('./creditReturnFunding').state(connection,order_id),next=require('../utils/creditReturnMath').receipt(state,cents/100);allocated=moneyCents(next.merchandise_amount,'collected merchandise');recognizedCost=next.recognized_fifo_cost;merchandise=moneyCents(state.remaining_merchandise,'remaining merchandise');order.fifo=state.remaining_fifo;}
+    else if(Number(snapshot?.courier_return_credit?.customer_credit?.amount)>0){const source=snapshot.courier_return_credit.customer_credit;merchandise=moneyCents(source.merchandise_amount,'original credit merchandise');const [previous]=await connection.query('SELECT merchandise_amount AS amount,recognized_fifo_cost FROM credit_receipts r WHERE order_id=? AND NOT EXISTS(SELECT 1 FROM credit_receipt_reversals v WHERE v.receipt_id=r.id)',[order_id]);allocated=Math.round((moneyCents(order.repaid,'prior receipt')+cents)*merchandise/moneyCents(source.amount,'credit entitlement'))-previous.reduce((n,p)=>n+moneyCents(p.amount,'prior merchandise'),0);order.fifo=source.recognized_fifo_cost;recognizedCost=merchandise?require('../utils/collectionCost')(order.fifo,merchandise/100,allocated/100,previous):order.fifo===0?0:null;}
+    else {
     const gross=moneyCents(order.grand_total,'bill total');
     const [initialPayments]=await connection.query('SELECT id,payment_method,amount FROM order_payments WHERE order_id=? ORDER BY id',[order_id]);
     const [appliedReturns]=await connection.query('SELECT id,applied_amount FROM return_transactions WHERE replacement_order_id=? AND applied_amount>0',[order_id]);
@@ -136,9 +141,10 @@ async function recordCreditRepayment(customerId, amount, notes, createdBy, optio
     const initialCollections=require('../utils/counterCollections').counterCollections({...order,fifo_cost_total:order.fifo},initialPayments);
     const initialReceived=initialCollections.reduce((n,p)=>n+moneyCents(p.amount,'initial receipt'),0);
     const previous=moneyCents(order.repaid,'prior payments')+initialReceived;
-    const allocated=Math.round((previous+cents)*merchandise/gross)-Math.round(previous*merchandise/gross);
+    allocated=Math.round((previous+cents)*merchandise/gross)-Math.round(previous*merchandise/gross);
       const [priorCosts]=await connection.query('SELECT merchandise_amount AS amount,recognized_fifo_cost FROM credit_receipts r WHERE order_id=? AND NOT EXISTS(SELECT 1 FROM credit_receipt_reversals rev WHERE rev.receipt_id=r.id)',[order_id]);
-        const recognizedCost=require('../utils/collectionCost')(order.fifo,merchandise/100,allocated/100,[...initialCollections.map(p=>({amount:p.merchandise_amount,recognized_fifo_cost:p.recognized_fifo_cost})),...priorCosts]);
+        recognizedCost=require('../utils/collectionCost')(order.fifo,merchandise/100,allocated/100,[...initialCollections.map(p=>({amount:p.merchandise_amount,recognized_fifo_cost:p.recognized_fifo_cost})),...priorCosts]);
+    }
     const [receipt]=await connection.query(`INSERT INTO credit_receipts(customer_id,order_id,amount,method,receiving_account,business_receipt_date,staff_id,notes,request_key,payload_hash,merchandise_amount,merchandise_total,fifo_cost_total)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,[customerId,order_id,cents/100,method,account.trim(),date,createdBy,notes||null,requestKey,hash,allocated/100,merchandise/100,order.fifo]);
       await connection.query('UPDATE credit_receipts SET recognized_fifo_cost=? WHERE id=?',[recognizedCost,receipt.insertId]);
@@ -147,21 +153,21 @@ async function recordCreditRepayment(customerId, amount, notes, createdBy, optio
   }catch(error){await connection.rollback();throw error}finally{connection.release()}
 }
 
-async function reverseCreditReceipt(customerId,receiptId,reason,staffId) {
+async function reverseCreditReceipt(customerId,receiptId,reason,staffId,businessDate=null) {
   if(typeof reason!=='string'||!reason.trim()||reason.length>500)throw Error('A reversal reason is required');
   const connection=await db.getConnection();
   try {
     await connection.beginTransaction();
     const [[customer]]=await connection.query('SELECT id FROM customers WHERE id=? FOR UPDATE',[customerId]);
     if(!customer)throw Error('Customer not found');
-    const [[receipt]]=await connection.query('SELECT * FROM credit_receipts WHERE id=? AND customer_id=? FOR UPDATE',[receiptId,customerId]);
+    const [[receipt]]=await connection.query("SELECT *,DATE_FORMAT(business_receipt_date,'%Y-%m-%d') original_date FROM credit_receipts WHERE id=? AND customer_id=? FOR UPDATE",[receiptId,customerId]);
     if(!receipt)throw Error('Receipt not found');
-    const [[prior]]=await connection.query('SELECT reason,staff_id FROM credit_receipt_reversals WHERE receipt_id=?',[receiptId]);
+    const date=require('../utils/cashReconciliation').date(businessDate||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()));if(receipt.original_date&&date<receipt.original_date)throw Error('Credit reversal date precedes the original business receipt');
+    const [[prior]]=await connection.query("SELECT reason,staff_id,DATE_FORMAT(business_date,'%Y-%m-%d') date FROM credit_receipt_reversals WHERE receipt_id=?",[receiptId]);
     if(prior){
-      if(prior.reason!==reason.trim()||prior.staff_id!==staffId)throw Error('Receipt already reversed');
+      if(prior.reason!==reason.trim()||prior.staff_id!==staffId||prior.date!==date)throw Error('Receipt already reversed with different evidence');
       await connection.commit();return {success:true};
     }
-    const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     await connection.query('INSERT INTO credit_receipt_reversals(receipt_id,reason,staff_id,business_date) VALUES(?,?,?,?)',[receiptId,reason.trim(),staffId,date]);
     await addLedgerEntry(connection,{customer_id:customerId,entry_type:'credit_issued',credit_delta:Number(receipt.amount),reference_type:'credit_receipt_reversal',reference_id:receiptId,notes:reason.trim(),created_by:staffId});
     await connection.commit();return {success:true};
@@ -172,7 +178,7 @@ async function addLedgerEntry(connection, {
   customer_id, entry_type, points_delta = 0, credit_delta = 0,
   reference_type, reference_id, notes, created_by
 }) {
-  await connection.query(
+  const [inserted] = await connection.query(
     `INSERT INTO customer_ledger
       (customer_id, entry_type, points_delta, credit_delta, reference_type, reference_id, notes, created_by)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -187,6 +193,7 @@ async function addLedgerEntry(connection, {
      WHERE id = ?`,
     [points_delta, credit_delta, customer_id]
   );
+  return inserted.insertId;
 }
 
 module.exports = {

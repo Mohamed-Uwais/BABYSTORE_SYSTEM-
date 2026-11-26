@@ -39,7 +39,7 @@ async function getUnsettledOrders(courierCode,includeSettled=false) {
     JOIN orders o ON o.id = od.order_id
     JOIN couriers cr ON cr.id = od.courier_id
     WHERE cr.code = ?
-      AND o.status NOT IN ('cancelled','refunded','partially_refunded')
+      AND o.status<>'cancelled'
     ORDER BY o.created_at ASC
   `, [courierCode.toLowerCase()]);
   return rows.map(r => {
@@ -53,7 +53,7 @@ async function recordSettlement({ courierCode, amount, deliveryIds, notes, userI
   const receiptDate=businessDate||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   if(!/^\d{4}-\d{2}-\d{2}$/.test(receiptDate)||Number.isNaN(Date.parse(receiptDate))||new Date(receiptDate).toISOString().slice(0,10)!==receiptDate)throw Error('Enter a valid business receipt date');
   const cents=Math.round(amount*100);
-  if(!Number.isSafeInteger(cents)||cents<=0||Math.abs(amount*100-cents)>0.00001)throw Error('Enter a positive remittance with up to two decimals');
+  if(!Number.isSafeInteger(cents)||cents<0||Math.abs(amount*100-cents)>0.00001)throw Error('Enter a nonnegative actual remittance with up to two decimals');
   if(!Array.isArray(deliveryIds)||!deliveryIds.length||deliveryIds.some(id=>!Number.isSafeInteger(id)||id<=0)||new Set(deliveryIds).size!==deliveryIds.length)throw Error('Select the deliveries on the remittance');
   if(!['cash','bank_transfer','card'].includes(method)||typeof account!=='string'||!account.trim()||account.length>100)throw Error('Choose a receiving method and account');
   if(!preview && (typeof key!=='string'||!/^[-\w]{8,80}$/.test(key)))throw Error('Settlement submission key required');
@@ -61,6 +61,7 @@ async function recordSettlement({ courierCode, amount, deliveryIds, notes, userI
   const hash=require('../utils/checkoutRequest').requestHash({courierCode,cents,deliveryIds:[...deliveryIds].sort((a,b)=>a-b),method,account,notes,allocations,receiptDate,sourceReceiptId});
   const conn=await db.getConnection();
   try {
+    await conn.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     await conn.beginTransaction();
     const [[courier]]=await conn.query('SELECT id FROM couriers WHERE code=? FOR UPDATE',[courierCode.toLowerCase()]);
     if(!courier)throw Error('Unknown courier');
@@ -84,15 +85,16 @@ async function recordSettlement({ courierCode, amount, deliveryIds, notes, userI
     }
     const [[customer]]=await conn.query('SELECT id FROM customers WHERE phone=? FOR UPDATE',[courierCode.toUpperCase()]);
     if(!customer)throw Error('Courier ledger requires reconciliation');
-    const [deliveries]=await conn.query(`SELECT d.id,d.settled,o.id AS order_id,o.delivery_fee,
+    const [deliveries]=await conn.query(`SELECT d.id,d.settled,o.id AS order_id,o.delivery_fee,o.credit_balance_snapshot,
       (SELECT COALESCE(SUM(retained_delivery),0) FROM courier_remittance_lines l WHERE delivery_id=d.id AND NOT EXISTS(SELECT 1 FROM courier_remittance_reversals rev WHERE rev.remittance_id=l.remittance_id)) AS retained_delivery,
       (SELECT IF(COUNT(*)=COUNT(fifo_cost_total),SUM(fifo_cost_total),NULL) FROM order_items WHERE order_id=o.id) AS fifo_cost_total,
       (SELECT SUM(l.credit_delta) FROM customer_ledger l WHERE l.reference_type='order' AND l.reference_id=o.id AND l.customer_id=? AND l.entry_type='credit_issued') AS expected,
       (SELECT COALESCE(SUM(amount+courier_fee+other_deduction),0) FROM courier_remittance_lines l WHERE NOT EXISTS(SELECT 1 FROM courier_remittance_reversals rev WHERE rev.remittance_id=l.remittance_id) AND delivery_id=d.id) AS remitted
-      FROM order_deliveries d JOIN orders o ON o.id=d.order_id WHERE d.id IN (?) AND d.courier_id=? AND o.status NOT IN ('cancelled','refunded','partially_refunded')
+      FROM order_deliveries d JOIN orders o ON o.id=d.order_id WHERE d.id IN (?) AND d.courier_id=? AND o.status<>'cancelled'
       ORDER BY o.created_at,d.id FOR UPDATE`,[customer.id,deliveryIds,courier.id]);
     if(deliveries.length!==deliveryIds.length||deliveries.some(d=>d.settled||d.expected==null))throw Error('Select outstanding deliveries with a recorded courier obligation');
-    const plan=require('../utils/settlementAllocation').allocateSettlement(amount,deliveries,allocations);
+    for(const d of deliveries){const snapshot=typeof d.credit_balance_snapshot==='string'?JSON.parse(d.credit_balance_snapshot):d.credit_balance_snapshot;if(snapshot?.courier_return_credit)d.fifo_cost_total=snapshot.courier_return_credit.remaining_fifo_cost;const [transactions]=await conn.query('SELECT applied_amount,result FROM return_transactions WHERE replacement_order_id=?',[d.order_id]);const credit=transactions.reduce((n,t)=>n+Number(t.applied_amount),0),debt=transactions.reduce((n,t)=>{const r=typeof t.result==='string'?JSON.parse(t.result):t.result;return n+Number(r?.debt_transferred||0)},0);if(credit||debt){const snapshot=typeof d.credit_balance_snapshot==='string'?JSON.parse(d.credit_balance_snapshot):d.credit_balance_snapshot,allocation=snapshot?.courier_return_credit;if(!allocation||Number(allocation.applied_credit)!==credit||Number(allocation.customer_credit?.amount||0)!==Number((await conn.query("SELECT COALESCE(SUM(amount),0) n FROM order_payments WHERE order_id=? AND payment_method='pay_later'",[d.order_id]))[0][0].n)||Number(allocation.courier_entitlement)!==Number(d.expected))throw Error('Original courier return-credit/FIFO split requires reconciliation; historical recognition is not rewritten');d.fifo_cost_total=allocation.remaining_fifo_cost;}}
+    const plan=require('../utils/settlementAllocation').allocateSettlement(amount,deliveries,allocations);for(const line of plan.lines){const d=deliveries.find(d=>d.id===line.delivery_id),pending=(await require('../services/courierCreditReturns').pending(conn,d.order_id)).reduce((n,e)=>n+Math.round(e.pending_remaining*100),0);line.return_credit_pending=pending/100;line.return_credit_backed=Math.min(Math.round((line.amount+line.courier_fee+line.other_deduction)*100),pending)/100;line.remaining_goods_allocation=Math.round((line.amount+line.courier_fee+line.other_deduction-line.return_credit_backed)*100)/100;}if(!cents&&!plan.lines.some(l=>l.courier_fee||l.other_deduction))throw Error('Zero receipt requires an explicitly approved fee/deduction; it creates no cash receipt');
     if(source && plan.unapplied)throw Error('Apply the full requested amount from the original receipt');
     if(preview){await conn.commit();return plan;}
     const [receipt]=await conn.query('INSERT INTO courier_remittances(courier_id,amount,method,receiving_account,notes,staff_id,request_key,payload_hash,business_receipt_date,source_remittance_id) VALUES(?,?,?,?,?,?,?,?,?,?)',[courier.id,source?0:cents/100,source?.method||method,source?.receiving_account||account.trim(),notes||null,userId,requestKey,hash,source?.receipt_date_text||receiptDate,source?.id||null]);
@@ -100,8 +102,9 @@ async function recordSettlement({ courierCode, amount, deliveryIds, notes, userI
       if(!allocation.amount&&!allocation.courier_fee&&!allocation.other_deduction&&!allocation.retained_delivery)continue;
       const delivery=deliveries.find(d=>d.id===allocation.delivery_id);
         const [priorCosts]=await conn.query('SELECT amount+courier_fee+other_deduction AS amount,recognized_fifo_cost+recognized_deduction_cost AS recognized_fifo_cost FROM courier_remittance_lines l WHERE delivery_id=? AND NOT EXISTS(SELECT 1 FROM courier_remittance_reversals rev WHERE rev.remittance_id=l.remittance_id)',[delivery.id]);
-        const recognizedCost=require('../utils/collectionCost')(delivery.fifo_cost_total,delivery.expected,allocation.amount,priorCosts);
-        const totalCost=require('../utils/collectionCost')(delivery.fifo_cost_total,delivery.expected,Math.round((allocation.amount+allocation.courier_fee+allocation.other_deduction)*100)/100,priorCosts);
+        const returned=await require('../services/courierCreditReturns').recordCollection(conn,delivery,allocation,receipt.insertId,userId);
+        const recognizedCost=returned?returned.fifo_cost:require('../utils/collectionCost')(delivery.fifo_cost_total,delivery.expected,allocation.amount,priorCosts);
+        const totalCost=returned?returned.fifo_cost:require('../utils/collectionCost')(delivery.fifo_cost_total,delivery.expected,Math.round((allocation.amount+allocation.courier_fee+allocation.other_deduction)*100)/100,priorCosts);
       await conn.query('INSERT INTO courier_remittance_lines(remittance_id,delivery_id,expected_amount,amount,courier_fee,other_deduction,retained_delivery,deduction_reason,fifo_cost_total) VALUES(?,?,?,?,?,?,?,?,?)',[receipt.insertId,delivery.id,delivery.expected,allocation.amount,allocation.courier_fee,allocation.other_deduction,allocation.retained_delivery,allocation.deduction_reason,delivery.fifo_cost_total]);
         await conn.query('UPDATE courier_remittance_lines SET recognized_fifo_cost=?,recognized_deduction_cost=? WHERE remittance_id=? AND delivery_id=?',[recognizedCost,totalCost==null||recognizedCost==null?null:Math.round((totalCost-recognizedCost)*100)/100,receipt.insertId,delivery.id]);
       await conn.query('UPDATE order_deliveries SET settled=?,settled_at=? WHERE id=?',[allocation.status==='Settled',allocation.status==='Settled'?new Date():null,delivery.id]);
@@ -112,7 +115,7 @@ async function recordSettlement({ courierCode, amount, deliveryIds, notes, userI
 }
 
 async function getRemittances(courierCode) {
-  const [rows]=await db.query(`SELECT r.id,r.source_remittance_id,r.received_at,DATE_FORMAT(r.business_receipt_date,'%Y-%m-%d') AS business_receipt_date,r.amount,r.method,r.receiving_account,r.notes,rev.reason AS reversal_reason,rev.reversed_at,
+  const [rows]=await db.query(`SELECT r.id,r.source_remittance_id,r.received_at,DATE_FORMAT(r.business_receipt_date,'%Y-%m-%d') AS business_receipt_date,r.amount,r.method,r.receiving_account,r.notes,rev.reason AS reversal_reason,rev.reversed_at,${require('../services/courierReversalDate')('rev','r.id')} AS reversal_business_date,
       CASE WHEN r.source_remittance_id IS NULL THEN r.amount-
       (SELECT COALESCE(SUM(amount),0) FROM courier_remittance_lines WHERE remittance_id=r.id)-
       (SELECT COALESCE(SUM(l.amount),0) FROM courier_remittances child JOIN courier_remittance_lines l ON l.remittance_id=child.id
@@ -131,17 +134,18 @@ async function getRemittances(courierCode) {
   return [...receipts.values()];
 }
 
-async function reverseRemittance(courierCode,id,reason,userId) {
+async function reverseRemittance(courierCode,id,reason,userId,businessDate=null) {
   if(typeof reason!=='string'||!reason.trim()||reason.length>500)throw Error('Enter a reversal reason');
   const conn=await db.getConnection();
   try{
     await conn.beginTransaction();
     const [[courier]]=await conn.query('SELECT id FROM couriers WHERE code=? FOR UPDATE',[courierCode]);
-    const [[receipt]]=await conn.query('SELECT id FROM courier_remittances WHERE id=? AND courier_id=? FOR UPDATE',[id,courier?.id??null]);
+    const [[receipt]]=await conn.query("SELECT id,DATE_FORMAT(business_receipt_date,'%Y-%m-%d') receipt_date FROM courier_remittances WHERE id=? AND courier_id=? FOR UPDATE",[id,courier?.id??null]);
     if(!receipt)throw Error('Unknown remittance');
+    const date=require('../utils/cashReconciliation').date(businessDate||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()));if(!receipt.receipt_date||date<receipt.receipt_date)throw Error('Reversal requires the actual business date on/after the original remittance');
     const [[prior]]=await conn.query('SELECT reason,staff_id FROM courier_remittance_reversals WHERE remittance_id=?',[id]);
     if(prior){
-      if(prior.reason!==reason.trim()||prior.staff_id!==userId)throw Error('Remittance already reversed');
+      const [[saved]]=await conn.query("SELECT JSON_UNQUOTE(JSON_EXTRACT(evidence,'$.business_date')) date FROM inventory_operations WHERE operation='courier_remittance_reversal_date' AND request_key=?",['courier-reversal-date:'+id]);if(!saved&&businessDate)throw Error('Legacy reversal has no separate business-date evidence; reconcile its original audit record instead of dating it by retry');if(prior.reason!==reason.trim()||prior.staff_id!==userId||(saved&&saved.date!==date))throw Error('Remittance already reversed with different evidence');
       await conn.commit();return {success:true};
     }
     const [[dependent]]=await conn.query('SELECT id FROM courier_remittances child WHERE source_remittance_id=? AND NOT EXISTS(SELECT 1 FROM courier_remittance_reversals rev WHERE rev.remittance_id=child.id) LIMIT 1',[id]);
@@ -150,6 +154,7 @@ async function reverseRemittance(courierCode,id,reason,userId) {
     const [[customer]]=await conn.query('SELECT id FROM customers WHERE phone=? FOR UPDATE',[courierCode.toUpperCase()]);
     if(!customer)throw Error('Courier ledger missing');
     await conn.query('INSERT INTO courier_remittance_reversals(remittance_id,reason,staff_id) VALUES(?,?,?)',[id,reason.trim(),userId]);
+    const dated={remittance_id:id,business_date:date,reason:reason.trim()};await conn.query("INSERT INTO inventory_operations(operation,request_key,request_hash,reason,staff_id,evidence) VALUES('courier_remittance_reversal_date',?,?,?,?,?)",['courier-reversal-date:'+id,require('../utils/cashReconciliation').hash(dated),reason.trim(),userId,JSON.stringify(dated)]);
     for(const line of lines)await conn.query('UPDATE order_deliveries SET settled=0,settled_at=NULL WHERE id=?',[line.delivery_id]);
     const allocated=lines.reduce((sum,l)=>sum+Math.round(l.amount*100),0)/100;
     if(allocated)await customerModel.addLedgerEntry(conn,{customer_id:customer.id,entry_type:'credit_issued',credit_delta:allocated,reference_type:'settlement_reversal',reference_id:id,notes:reason.trim(),created_by:userId});

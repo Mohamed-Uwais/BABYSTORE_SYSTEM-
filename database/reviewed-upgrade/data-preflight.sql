@@ -61,3 +61,11 @@ SELECT normalized_phone,COUNT(*) profiles,GROUP_CONCAT(id ORDER BY id) customer_
 SELECT COUNT(*) settings_rows FROM store_settings WHERE id=1;
 SELECT COUNT(*) orphan_items FROM order_items i LEFT JOIN orders o ON o.id=i.order_id LEFT JOIN product_variants v ON v.id=i.variant_id WHERE o.id IS NULL OR v.id IS NULL;
 SELECT COUNT(*) orphan_batches FROM stock_batches b LEFT JOIN product_variants v ON v.id=b.variant_id WHERE v.id IS NULL;
+
+-- Post-upgrade diagnostics, not permission to fill missing evidence or release holds.
+SELECT order_id,COUNT(*) delivery_records FROM order_deliveries GROUP BY order_id HAVING COUNT(*)>1;
+SELECT v.id,v.sku,v.current_stock,
+ (SELECT COALESCE(SUM(quantity),0) FROM website_stock_reservations r WHERE r.variant_id=v.id AND r.state='active') reserved,
+ (SELECT COALESCE(SUM(quantity_remaining),0) FROM stock_batches b WHERE b.variant_id=v.id AND b.expires_on<DATE(UTC_TIMESTAMP()+INTERVAL 330 MINUTE)) expired
+FROM product_variants v HAVING current_stock-expired<reserved;
+SELECT COUNT(*) original_identity_unknown FROM order_items WHERE product_snapshot IS NULL;

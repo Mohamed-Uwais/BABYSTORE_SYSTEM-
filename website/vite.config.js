@@ -24,6 +24,8 @@ export default defineConfig({
   server: {
     port: 5174,
     proxy: {
+      '/sitemap.xml': {target: 'http://localhost:5001'},
+      '/robots.txt': {target: 'http://localhost:5001'},
       '/api': {
         target: 'http://localhost:5001',
         changeOrigin: true,

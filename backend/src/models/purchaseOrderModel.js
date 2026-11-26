@@ -117,7 +117,13 @@ async function getPOById(id, connection = db) {
 
   const [charges]=await connection.query('SELECT * FROM purchase_receipt_charges WHERE purchase_order_id=? ORDER BY id',[id]);
   const [payments]=await connection.query('SELECT p.*,u.full_name AS payer, operator.full_name AS operator_name,r.reason AS reversal_reason,r.reversed_at,rev.full_name AS reverser FROM purchase_payments p JOIN users u ON u.id=p.paid_by JOIN users operator ON operator.id=p.operator_id LEFT JOIN purchase_payment_reversals r ON r.payment_id=p.id LEFT JOIN users rev ON rev.id=r.reversed_by WHERE p.purchase_order_id=? ORDER BY p.id',[id]);
-  return { ...po, items, charges, payments };
+  const [exceptions]=await connection.query('SELECT e.*,o.reason,o.staff_id,o.created_at FROM purchase_receipt_exceptions e JOIN purchase_order_items i ON i.id=e.purchase_order_item_id JOIN inventory_operations o ON o.id=e.operation_id WHERE i.purchase_order_id=? ORDER BY e.id',[id]);
+  for(const i of items){i.damaged_quantity=exceptions.filter(e=>e.purchase_order_item_id===i.id&&e.disposition==='quarantine').reduce((n,e)=>n+Number(e.quantity),0);i.shortage_quantity=exceptions.filter(e=>e.purchase_order_item_id===i.id&&e.disposition==='shortage').reduce((n,e)=>n+Number(e.quantity),0);}
+  const [obligation_adjustments]=await connection.query('SELECT a.*,o.reason,o.staff_id,o.created_at FROM purchase_obligation_adjustments a JOIN inventory_operations o ON o.id=a.operation_id WHERE a.purchase_order_id=? ORDER BY a.id',[id]);
+  const [late_costs]=await connection.query("SELECT l.*,o.reason,o.staff_id,JSON_UNQUOTE(JSON_EXTRACT(o.evidence,'$.source')) source FROM purchase_late_costs l JOIN inventory_operations o ON o.id=l.operation_id WHERE l.purchase_order_id=? ORDER BY l.id",[id]);
+  const ordered=items.slice().sort((a,b)=>a.variant_id-b.variant_id||a.id-b.id),total=ordered.reduce((n,i)=>n+Number(i.quantity),0),transport=Math.round(Number(po.transport_charge||0)*100);let offset=0,allocated=0;for(const i of ordered){allocated+=Math.round(transport*(offset+Number(i.received_quantity)+Number(i.damaged_quantity))/total)-Math.round(transport*offset/total);offset+=Number(i.quantity);}
+  const unallocated_supplier_transport=po.finance_tracked&&po.status==='received'?(transport-allocated-late_costs.filter(c=>c.source==='supplier_transport_residual').reduce((n,c)=>n+Math.round(Number(c.amount)*100),0))/100:null;
+  return { ...po, items, charges, payments, exceptions, obligation_adjustments,late_costs,unallocated_supplier_transport };
 }
 
 // Only allowed while still 'placed' - replaces supplier/items wholesale
@@ -228,16 +234,22 @@ async function markShipped(id) {
 }
 
 // This is when stock actually increases - creates stock_batches + stock_movements per item
-async function markReceived(id, { created_by, targets, charges=[], preview=false } = {}) {
+async function markReceived(id, { created_by, targets, charges=[], preview=false, exceptions={},reason,submission_key } = {}) {
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
     const [[po]] = await connection.query('SELECT id, status, finance_tracked,transport_charge FROM purchase_orders WHERE id = ? FOR UPDATE', [id]);
     if (!po) throw new Error('Purchase order not found');
-    if (po.status === 'received' && !preview) { await connection.commit(); return getPOById(id); }
+    const requestHash=require('crypto').createHash('sha256').update(JSON.stringify({id:String(id),targets,charges,exceptions,reason,created_by})).digest('hex');
+    if(submission_key){if(!/^[-\w:]{8,100}$/.test(submission_key))throw Error('Invalid receipt request key');const [[prior]]=await connection.query('SELECT request_hash FROM inventory_operations WHERE request_key=?',[submission_key]);if(prior){if(prior.request_hash!==requestHash)throw Error('Receipt changed on retry');await connection.commit();return getPOById(id);}}
+    if(!exceptions||Array.isArray(exceptions)||typeof exceptions!=='object')throw Error('Invalid receipt exceptions');
+    if(reason!=null&&(typeof reason!=='string'||reason.length>500))throw Error('Receipt explanation must be at most 500 characters');
+    if (po.status === 'received' && !preview) {const existing=await getPOById(id,connection);if(charges.length||Object.keys(targets||{}).some(k=>!existing.items.some(i=>String(i.id)===k&&Number(i.received_quantity)===targets[k]))||Object.keys(exceptions).some(k=>!existing.items.some(i=>String(i.id)===k&&Number(i.damaged_quantity)===(exceptions[k].damaged??Number(i.damaged_quantity))&&Number(i.shortage_quantity)===(exceptions[k].shortage??Number(i.shortage_quantity)))))throw Error('Completed receipt differs; reload purchase history');await connection.commit();return existing; }
     if (po.status !== 'shipped') throw new Error('Purchase order must be shipped to mark as received');
     const [items] = await connection.query('SELECT * FROM purchase_order_items WHERE purchase_order_id = ? ORDER BY variant_id,id', [id]);
+    for(const variantId of [...new Set(items.map(i=>i.variant_id))])await connection.query('SELECT id FROM product_variants WHERE id=? FOR UPDATE',[variantId]);
     const lineIds = new Set(items.map(item=>String(item.id)));
+    if(Object.keys(exceptions).some(key=>!lineIds.has(key)))throw Error('Unknown exception line');
     if (targets != null && (Array.isArray(targets) || typeof targets !== 'object' || Object.keys(targets).some(key=>!lineIds.has(key)))) throw Error('Invalid receipt lines');
     let complete = true;
     const receiving=[];
@@ -250,21 +262,28 @@ async function markReceived(id, { created_by, targets, charges=[], preview=false
       const target = targets == null ? item.quantity : targets[item.id] ?? received;
       if (!Number.isSafeInteger(target) || target < received || target > item.quantity) throw Error('Receipt quantity changed or exceeds the order. Reload the purchase order.');
       const incoming = target-received;
+      const [[old]]=await connection.query("SELECT COALESCE(SUM(CASE WHEN disposition='quarantine' THEN quantity ELSE 0 END),0) damaged,COALESCE(SUM(CASE WHEN disposition='shortage' THEN quantity ELSE 0 END),0) shortage FROM purchase_receipt_exceptions WHERE purchase_order_item_id=?",[item.id]);
+      const damaged=exceptions[item.id]?.damaged??Number(old.damaged),shortage=exceptions[item.id]?.shortage??Number(old.shortage);
+      if(!Number.isSafeInteger(damaged)||!Number.isSafeInteger(shortage)||damaged<Number(old.damaged)||shortage<Number(old.shortage)||target+damaged+shortage>item.quantity)throw Error('Disposition totals exceed ordered quantity or changed on retry');
+      item.damaged_incoming=damaged-Number(old.damaged);item.shortage_incoming=shortage-Number(old.shortage);
+      if((item.damaged_incoming||item.shortage_incoming)&&(!reason?.trim()||(!preview&&!submission_key)))throw Error('Exceptions require an inspection reason and stable receipt key');
       const shareAt=n=>Math.round(Number(po.transport_charge||0)*100*n/orderedQty);
-      const freight=shareAt(offset+target)-shareAt(offset+received);
+      const freight=shareAt(offset+target+damaged)-shareAt(offset+received+Number(old.damaged));
       offset+=item.quantity;
-      if(target<item.quantity) complete=false;
-      if(!incoming) continue;
+      if(target+damaged+shortage<item.quantity) complete=false;
+      if(!incoming&&!item.damaged_incoming&&!item.shortage_incoming) continue;
       if(item.landed_unit_cost==null) throw Error('Enter landed cost before receiving this line');
 
-      receiving.push({...item,incoming,freight});
+      receiving.push({...item,incoming:incoming+item.damaged_incoming,saleable_incoming:incoming,freight});
     }
-    const allocated=receiving.length ? require('../utils/purchaseCharges')(receiving,charges) : [];
+    const allocated=receiving.some(i=>i.incoming) ? require('../utils/purchaseCharges')(receiving.filter(i=>i.incoming),charges) : [];
+    if(charges.length&&!receiving.some(i=>i.incoming))throw Error('Charges require actual goods received');
     const receiptLines = receiving.map(item => {
       const extra = allocated.reduce((sum, charge) => sum + (charge.allocation[item.id] || 0), 0);
       const base = po.finance_tracked
         ? Math.round(Number(item.unit_cost_price)*100)*item.incoming + item.freight
         : Math.round(Number(item.landed_unit_cost)*100)*item.incoming;
+      if(!Number.isSafeInteger(base+extra))throw Error('Receipt value exceeds exact monetary range');
       return {...item, extra, totalCents: base + extra};
     });
     if (preview) {
@@ -272,27 +291,32 @@ async function markReceived(id, { created_by, targets, charges=[], preview=false
       return {lines: receiptLines.map(({id, incoming, freight, extra, totalCents}) =>
         ({id, incoming, freight, extra, totalCents})), charges: allocated};
     }
+    let operationId=null;
+    if(submission_key){const [op]=await connection.query('INSERT INTO inventory_operations(operation,request_key,request_hash,reason,staff_id,evidence) VALUES(?,?,?,?,?,?)',['purchase_receipt',submission_key,requestHash,(reason||'Received supplier goods').trim(),created_by,JSON.stringify({purchase_order_id:id,lines:receiptLines})]);operationId=op.insertId;}
     for(const charge of allocated){
       await connection.query('INSERT INTO purchase_receipt_charges(purchase_order_id,description,payee,amount,allocation,created_by) VALUES(?,?,?,?,?,?)',
         [id,charge.description.trim(),charge.payee.trim(),charge.cents/100,JSON.stringify(charge.allocation),created_by]);
     }
     for(const item of receiptLines){
       const {incoming, totalCents} = item;
-      const lower=Math.floor(totalCents/incoming),higherUnits=totalCents%incoming;
-      for(const [qty,cost] of [[incoming-higherUnits,lower],[higherUnits,lower+1]]){
+      const good=item.saleable_incoming,goodCents=incoming?Math.round(totalCents*good/incoming):0,damagedCents=totalCents-goodCents;
+      for(const [qty,cents] of [[item.damaged_incoming,damagedCents],[item.shortage_incoming,null]]){if(!qty)continue;const disposition=cents===null?'shortage':'quarantine',lower=cents===null?null:Math.floor(cents/qty),high=cents===null?0:cents%qty;for(const [q,c] of [[qty-high,lower],[high,lower===null?null:lower+1]])if(q)await connection.query('INSERT INTO purchase_receipt_exceptions(purchase_order_item_id,operation_id,disposition,quantity,quantity_remaining,unit_cost) VALUES(?,?,?,?,?,?)',[item.id,operationId,disposition,q,disposition==='quarantine'?q:0,c===null?null:c/100]);}
+      if(!good)continue;
+      const lower=Math.floor(goodCents/good),higherUnits=goodCents%good;
+      for(const [qty,cost] of [[good-higherUnits,lower],[higherUnits,lower+1]]){
         if(qty)await connection.query('INSERT INTO stock_batches (variant_id,purchase_order_id,purchase_order_item_id,quantity_received,quantity_remaining,unit_cost) VALUES(?,?,?,?,?,?)',
           [item.variant_id,id,item.id,qty,qty,cost/100]);
       }
 
       await connection.query(
         'UPDATE product_variants SET current_stock = current_stock + ?,cost_price=? WHERE id = ?',
-        [incoming,totalCents/100/incoming,item.variant_id]
+        [good,goodCents/100/good,item.variant_id]
       );
 
       await connection.query(
         `INSERT INTO stock_movements (variant_id, change_qty, reason, reference_type, reference_id, created_by)
          VALUES (?, ?, 'purchase_received', 'purchase_order', ?, ?)`,
-        [item.variant_id, incoming, id, created_by || null]
+        [item.variant_id, good, id, created_by || null]
       );
     }
 

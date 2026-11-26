@@ -24,7 +24,7 @@ function allocateSettlement(received, orders, allocations) {
     if(balance<0)throw Error('Order balance requires reconciliation');
     if(amount+fee+deduction>balance)throw Error('Allocation exceeds order balance');
     total+=amount;
-    return {delivery_id:order.id,amount:amount/100,courier_fee:fee/100,other_deduction:deduction/100,retained_delivery:retained/100,deduction_reason:line.deduction_reason?.trim()||null,remaining:(balance-amount-fee-deduction)/100,status:balance===amount+fee+deduction?'Settled':Number(order.remitted)+amount>0?'Partially settled':'Unsettled'};
+    return {delivery_id:order.id,amount:amount/100,courier_fee:fee/100,other_deduction:deduction/100,retained_delivery:retained/100,deduction_reason:line.deduction_reason?.trim()||null,remaining:(balance-amount-fee-deduction)/100,status:balance===amount+fee+deduction?'Settled':Number(order.remitted)+amount+fee+deduction>0?'Partially settled':'Unsettled'};
   });
   if(seen.size!==orders.length)throw Error('Allocate every selected order explicitly');
   if(total>available)throw Error('Allocations exceed remittance');

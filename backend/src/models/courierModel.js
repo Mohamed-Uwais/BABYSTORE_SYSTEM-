@@ -11,28 +11,30 @@ async function getCourierByCode(code) {
 }
 
 async function assignDelivery(orderId, data) {
-  const [[order]]=await db.query('SELECT fulfillment_type FROM orders WHERE id=?',[orderId]);if(!order||order.fulfillment_type==='pickup')throw Error('Pickup orders cannot be assigned a courier');
-  const { courier_id, tracking_number, receiver_name, receiver_phone, receiver_address } = data;
-
-  const [[existing]] = await db.query('SELECT id FROM order_deliveries WHERE order_id = ?', [orderId]);
-  if (existing) {
-    await db.query(
-      `UPDATE order_deliveries SET courier_id = ?, tracking_number = ?, receiver_name = ?, receiver_phone = ?, receiver_address = ? WHERE order_id = ?`,
-      [courier_id || null, tracking_number || null, receiver_name || null, receiver_phone || null, receiver_address || null, orderId]
-    );
-  } else {
-    await db.query(
-      `INSERT INTO order_deliveries (order_id, courier_id, tracking_number, receiver_name, receiver_phone, receiver_address) VALUES (?, ?, ?, ?, ?, ?)`,
-      [orderId, courier_id || null, tracking_number || null, receiver_name || null, receiver_phone || null, receiver_address || null]
-    );
-  }
-
-  const [[row]] = await db.query(
+  const connection=await db.getConnection();
+  try {
+  await connection.beginTransaction();
+  const [[order]]=await connection.query('SELECT fulfillment_type FROM orders WHERE id=? FOR UPDATE',[orderId]);if(!order||order.fulfillment_type==='pickup')throw Error('Pickup orders cannot be assigned a courier');
+  const [rows]=await connection.query('SELECT * FROM order_deliveries WHERE order_id=? FOR UPDATE',[orderId]);if(rows.length>1)throw Error('Duplicate historical delivery records require reconciliation');
+  const existing=rows[0],fields=['courier_id','tracking_number','receiver_name','receiver_phone','receiver_address'];
+  const values=fields.map(k=>data[k]===undefined?(existing?.[k]??null):(data[k]||null));
+  for(let i=1;i<values.length;i++)if(values[i]!=null&&(typeof values[i]!=='string'||values[i].length>(i===4?1000:200)))throw Error('Invalid delivery field');
+  if(values[0]!=null){const [[courier]]=await connection.query('SELECT id FROM couriers WHERE id=? AND is_active=1',[values[0]]);if(!courier)throw Error('Select an active courier');}
+  const changed=existing&&fields.some((k,i)=>String(existing[k]??'')!==String(values[i]??''));
+  const correction=existing&&fields.some((k,i)=>existing[k]!=null&&String(existing[k])!==String(values[i]??''));
+  if(existing?.courier_id&&String(existing.courier_id)!==String(values[0])){const [[evidence]]=await connection.query("SELECT COUNT(*) n FROM customer_ledger l WHERE l.reference_type='order' AND l.reference_id=? AND l.entry_type='credit_issued'",[orderId]);if(evidence.n)throw Error('Courier entitlement exists; reconcile that obligation before reassignment');}
+  if(changed){const reason=data.reason||(correction?null:'Initial delivery details');require('../utils/cashReconciliation').reason(reason);await connection.query("INSERT INTO inventory_operations(operation,request_key,request_hash,reason,staff_id,evidence) VALUES('delivery_correction',?,?,?, ?,?)",[require('crypto').randomUUID(),require('../utils/cashReconciliation').hash({orderId,values}),reason,data.staff_id,JSON.stringify({order_id:Number(orderId),previous:existing,next:Object.fromEntries(fields.map((k,i)=>[k,values[i]]))})]);}
+  if(existing)await connection.query('UPDATE order_deliveries SET courier_id=?,tracking_number=?,receiver_name=?,receiver_phone=?,receiver_address=? WHERE id=?',[...values,existing.id]);
+  else await connection.query('INSERT INTO order_deliveries(order_id,courier_id,tracking_number,receiver_name,receiver_phone,receiver_address) VALUES(?,?,?,?,?,?)',[orderId,...values]);
+  if(values[0])await connection.query("UPDATE orders SET fulfillment_type='courier_delivery' WHERE id=?",[orderId]);
+  await require('../services/courierEntitlement')(connection,orderId,data.staff_id);
+  const [[row]] = await connection.query(
     `SELECT od.*, c.code AS courier_code, c.name AS courier_name, c.tracking_url_template, c.has_api
      FROM order_deliveries od LEFT JOIN couriers c ON c.id = od.courier_id WHERE od.order_id = ?`,
     [orderId]
   );
-  return row;
+  await connection.commit();return row;
+  }catch(e){await connection.rollback();throw e}finally{connection.release();}
 }
 
 async function getDelivery(orderId) {
@@ -52,18 +54,8 @@ async function getTracking(orderId) {
     return { ...delivery, tracking_info: { status: 'Self-delivery', message: 'No courier assigned' } };
   }
 
-  let trackingInfo;
-  if (delivery.courier_code === 'koombiyo') {
-    const koombiyo = require('../couriers/koombiyo');
-    trackingInfo = await koombiyo.getTracking(delivery.tracking_number);
-  } else if (delivery.courier_code === 'fardar') {
-    const fardar = require('../couriers/fardar');
-    trackingInfo = await fardar.getTracking(delivery.tracking_number, delivery.tracking_url_template);
-  } else {
-    trackingInfo = { status: 'Unknown courier', tracking_number: delivery.tracking_number };
-  }
-
-  return { ...delivery, tracking_info: trackingInfo };
+  let url=null;try{const link=new URL((delivery.tracking_url_template||'').replace(/\{tracking(?:_number)?\}/g,encodeURIComponent(delivery.tracking_number||'')));if(link.protocol==='https:')url=link.href;}catch{}
+  return {...delivery,tracking_info:{status:delivery.delivery_status||'unknown',tracking_number:delivery.tracking_number,tracking_url:url,unavailable:true,message:'Live provider status unavailable; use the assigned courier link where configured.'}};
 }
 
 async function getDeliveryOrders({ status, method, tab = 'active' } = {}) {
@@ -106,12 +98,8 @@ async function getDeliveryOrders({ status, method, tab = 'active' } = {}) {
   return rows;
 }
 
-async function updateTracking(orderId, trackingNumber) {
-  const [[existing]] = await db.query('SELECT id FROM order_deliveries WHERE order_id = ?', [orderId]);
-  if (existing) {
-    await db.query('UPDATE order_deliveries SET tracking_number = ? WHERE order_id = ?', [trackingNumber, orderId]);
-  }
-  return getDelivery(orderId);
+async function updateTracking(orderId, trackingNumber, staff, reason) {
+  return assignDelivery(orderId,{tracking_number:trackingNumber,staff_id:staff,reason});
 }
 
 module.exports = { getCouriers, getCourierByCode, assignDelivery, getDelivery, getTracking, getDeliveryOrders, updateTracking };

@@ -13,7 +13,7 @@ async function cashierBills(db){
  c.full_name AS customer_name,u.full_name AS cashier_name
  FROM orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN users u ON u.id=o.cashier_id
  WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30'))=DATE(UTC_TIMESTAMP()+INTERVAL 330 MINUTE)
- AND o.status IN ('completed','delivered')
+ AND o.status IN ('completed','delivered','confirmed','partially_refunded','refunded')
  ORDER BY o.created_at DESC,o.id DESC`);
  return cappedBills(rows);
 }

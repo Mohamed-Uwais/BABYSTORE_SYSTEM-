@@ -1,3 +1,5 @@
+import {WebsiteCollectionsControl} from '../components/ReleaseControls';
+import {previewReceipt} from '../components/receiptPrint';
 import OrderProgress from '../components/OrderProgress';
 import {WarrantyDetails} from '../components/Warranty';
 import Receipt from '../components/Receipt';
@@ -82,9 +84,11 @@ export default function Orders() {
   const [refundOpen, setRefundOpen] = useState(false);
   const [refundItem, setRefundItem] = useState(null);
   const [refundQty, setRefundQty] = useState(1);
+  const [refundBusinessDate,setRefundBusinessDate]=useState(()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()));
   const [refundReason, setRefundReason] = useState('');
   const [refundAmount, setRefundAmount] = useState('');
   const [refundRestock, setRefundRestock] = useState(true);
+  const [refundDisposition,setRefundDisposition]=useState('');
   const [refundError, setRefundError] = useState('');
   const [refundSubmitting, setRefundSubmitting] = useState(false);
 
@@ -196,11 +200,11 @@ export default function Orders() {
     const max = getMaxReturnable(item);
     if (max <= 0) return;
     setRefundItem(item);
-    setRefundQty(1);
+    setRefundQty(1);setRefundBusinessDate(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()));
     setRefundReason('');
     const perUnit = Math.round(item.remaining_refund_cents / max)/100;
     setRefundAmount(perUnit.toFixed(2));
-    setRefundRestock(true);
+    setRefundRestock(true);setRefundDisposition('');
     setRefundError('');
     setRefundOpen(true);
   }
@@ -210,15 +214,15 @@ export default function Orders() {
     setRefundError('');
     setRefundSubmitting(true);
     try {
-      await client.post(`/orders/${selectedOrder.id}/refund`, {
+      const response=await client.post(`/orders/${selectedOrder.id}/refund`, {
         order_item_id: refundItem.id,
         quantity: refundQty,
-        reason: refundReason,
+        reason: refundReason,business_date:refundBusinessDate,
         refund_amount: parseFloat(refundAmount),
-        restock: refundRestock,
+        restock: refundRestock,disposition:refundRestock?'saleable':refundDisposition,
       });
       setRefundOpen(false);
-      toast.success('Refund processed successfully');
+      toast.success(response.data.data?.credit_return_policy?`Credit adjusted: debt reduced ${money(response.data.data.debt_relief)}, held balance ${money(response.data.data.stored_credit)}. No cash refund.`:'Return recorded successfully');
       await openOrder(selectedOrder.id);
       loadOrders();
     } catch (err) {
@@ -230,12 +234,15 @@ export default function Orders() {
 
   async function handleAssignCourier() {
     if (!assignCourier || !selectedOrder) return;
+    const reason=selectedOrder.delivery?.courier_id?window.prompt('Explain the courier/tracking correction for the audit history'):undefined;
+    if(selectedOrder.delivery?.courier_id&&!reason?.trim())return;
     setAssigning(true);
     try {
       await client.post('/couriers/assign', {
         order_id: selectedOrder.id,
         courier_code: assignCourier,
         tracking_number: assignTracking || null,
+        reason,
       });
       toast.success('Courier assigned');
       await openOrder(selectedOrder.id);
@@ -246,37 +253,13 @@ export default function Orders() {
     } finally { setAssigning(false); }
   }
 
-  function printRefundReceipt(ret) {
-    const win = window.open('', '_blank', 'width=320,height=400');
-    win.document.write(`<!DOCTYPE html><html><head><title>Refund Receipt</title>
-      <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Courier New', monospace; font-size: 11px; line-height: 1.6; width: 72mm; padding: 4mm; }
-        .center { text-align: center; } .bold { font-weight: bold; }
-        .sep { border-top: 1px dashed #000; margin: 4px 0; }
-        .row { display: flex; justify-content: space-between; }
-        @page { margin: 0; size: 80mm auto; }
-      </style></head><body>
-      <p class="center bold">REFUND RECEIPT</p><div class="sep"></div>
-      <div class="row"><span>Order:</span><span>${selectedOrder.order_number}</span></div>
-      <div class="row"><span>Date:</span><span>${fmtDate(ret.created_at)}</span></div>
-      <div class="row"><span>Processed by:</span><span>${ret.processed_by_name || 'N/A'}</span></div>
-      <div class="sep"></div>
-      <p class="bold">${ret.product_name}</p><p>${ret.variant_label} · ${ret.sku}</p>
-      <div class="row"><span>Qty returned:</span><span>${ret.quantity}</span></div>
-      <div class="row"><span>Reason:</span><span>${ret.reason || '—'}</span></div>
-      <div class="row"><span>Restocked:</span><span>${ret.restock ? 'Yes' : 'No'}</span></div>
-      <div class="sep"></div>
-      <div class="row bold"><span>REFUND AMOUNT</span><span>Rs. ${Number(ret.refund_amount).toFixed(2)}</span></div>
-    </body></html>`);
-    win.document.close();
-    win.focus();
-    win.print();
-    win.close();
+  async function printRefundReceipt(ret) {
+    const win=window.open('','_blank','width=800,height=650');if(!win){toast.error('Allow receipt previews in this browser');return;}
+    try{const settings=(await client.get('/settings')).data.data,content=document.createElement('div');const rows=[['',settings?.store_name||'LITTORA'],['','REFUND RECEIPT'],['Order',selectedOrder.order_number],['Date',fmtDate(ret.created_at)],['Processed by',ret.processed_by_name||'Unknown'],['Product',ret.product_name],['Variant / SKU',(ret.variant_label||'')+' / '+ret.sku],['Quantity',ret.quantity],['Reason',ret.reason||'—'],['Business date',ret.credit_adjustment?.business_date||'Not separately recorded'],['Debt reduced',ret.credit_adjustment?money(ret.credit_adjustment.debt_relief):'See original financial evidence'],['Store credit issued',ret.credit_adjustment?money(ret.credit_adjustment.stored_credit):'See original financial evidence'],['Pending courier backing at return',ret.credit_adjustment?money(ret.credit_adjustment.pending_courier_credit||0):'See original financial evidence'],['Disposition',ret.disposition||(ret.restock?'Saleable restoration':'Historical disposition not recorded')],['Approved return',money(ret.refund_amount)],['','Payment evidence is recorded separately; this receipt does not assert another cash payout.']];for(const [label,value] of rows){const row=document.createElement('p');row.textContent=(label?label+': ':'')+String(value??'Unknown');content.appendChild(row);}previewReceipt(content,settings,true,win);}catch{win.close();toast.error('Could not load receipt settings');}
   }
 
   return (
-    <PageWrapper className="flex h-full flex-col bg-slate-50 dark:bg-slate-950">
+    <PageWrapper className="flex h-full flex-col bg-slate-50 dark:bg-slate-950"><WebsiteCollectionsControl/>
 
       <div className="flex flex-1 overflow-hidden flex-col md:flex-row">
         {/* Left: order list */}
@@ -526,6 +509,7 @@ export default function Orders() {
       <Modal open={refundOpen && !!refundItem} onClose={() => setRefundOpen(false)} title="Process refund">
         {refundItem && (
           <form onSubmit={submitRefund} className="space-y-4">
+            {selectedOrder?.credit_returns_no_cash&&<p className="rounded border p-3 text-sm">Credit invoice: this return reduces the original unpaid debt first, with any paid remainder held as customer credit. No cash refund. Use Billing → Returns for an exchange. Debt reduction cannot fund the replacement; only surplus credit can.</p>}
             <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/50">
               <p className="font-medium text-slate-900 dark:text-white">{refundItem.product_name}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">{refundItem.variant_label} · <span className="font-mono">{refundItem.sku}</span></p>
@@ -547,13 +531,14 @@ export default function Orders() {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Reason</label>
-              <input type="text" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="Customer changed mind, defective, etc."
+              <label className="block">Actual business date<input type="date" value={refundBusinessDate} onChange={e=>setRefundBusinessDate(e.target.value)} className="ml-2 border rounded p-2 dark:bg-slate-900" /></label><input type="text" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="Customer changed mind, defective, etc."
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
             </div>
             <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
               <input type="checkbox" checked={refundRestock} onChange={(e) => setRefundRestock(e.target.checked)} className="rounded" />
               Return items to stock
             </label>
+            {!refundRestock&&<label>Actual disposition<select required value={refundDisposition} onChange={e=>setRefundDisposition(e.target.value)}><option value="">Choose disposition</option><option value="quarantine">Received into quarantine</option><option value="disposed">Disposed / not held</option></select></label>}
             {refundError && <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-900/20 dark:text-red-400">{refundError}</div>}
             <button type="submit" disabled={refundSubmitting}
               className="w-full rounded-xl bg-red-600 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 active:scale-[0.98] disabled:opacity-50">

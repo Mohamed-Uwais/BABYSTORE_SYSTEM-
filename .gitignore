@@ -16,6 +16,7 @@ npm-debug.log*
 
 # Uploads (product images - too large for git)
 backend/uploads/
+backend/storage/website-originals/
 
 # OS files
 .DS_Store

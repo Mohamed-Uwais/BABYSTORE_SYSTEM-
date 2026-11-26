@@ -2,8 +2,8 @@
   "snapshot_sha256": "6c0d146a01a548cc22273e9eacf0c8a975ba677de2fae839445de3e541e35691",
   "snapshot_tables": 42,
   "databases": {
-    "original": "littora_upgrade_mwvn707o_source",
-    "target": "littora_upgrade_mwvn707o_target"
+    "original": "littora_upgrade_mwwa0kc5_source",
+    "target": "littora_upgrade_mwwa0kc5_target"
   },
   "files": [
     {
@@ -234,6 +234,26 @@
     {
       "file": "database/migrations/050_cash_reconciliation_and_refund_evidence.sql",
       "sha256": "9543e0427250801523380afeb7509addbcaef669a93399325b38322137e86644",
+      "rehearsal": "applied successfully to snapshot reconstruction"
+    },
+    {
+      "file": "database/migrations/051_inventory_receiving_controls.sql",
+      "sha256": "f2dc2ffdc695d6b50aca5651d17364e7579206afe91e2cca47863a259109449e",
+      "rehearsal": "applied successfully to snapshot reconstruction"
+    },
+    {
+      "file": "database/migrations/052_release_workflows.sql",
+      "sha256": "010091ad2d9af0b7b132238d87b00f0b8dc39703547ed27cd1ea6382079c203c",
+      "rehearsal": "applied successfully to snapshot reconstruction"
+    },
+    {
+      "file": "database/migrations/053_batch_metadata_and_report_refresh.sql",
+      "sha256": "15c01245d389ef81fe584ae999bf85c2fe2e00021ad581f3fffda6a644df421e",
+      "rehearsal": "applied successfully to snapshot reconstruction"
+    },
+    {
+      "file": "database/migrations/054_receipt_credit_snapshot.sql",
+      "sha256": "b67c6789eb8615f9830a3d54044b215a14ec9636e4ff2653c88bdd8afc1fef43",
       "rehearsal": "applied successfully to snapshot reconstruction"
     },
     {
@@ -3743,14 +3763,16 @@
     "Imported all supplied table definitions into two new isolated schemas; no production rows imported",
     "Compared canonical, full and VPS schema columns, defaults, indexes and foreign keys through local MySQL metadata; imported CREATE statements only",
     "MySQL 8.0 rejects ADD COLUMN IF NOT EXISTS in old migrations",
-    "Applied 022–050 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt",
+    "Applied 022–054 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt",
     "Synthetic pre-upgrade stock, zero costs, settings and richer quotation status preserved; unknown historical allocation fields remain NULL",
     "Confirmed CREATE survives ROLLBACK after a later DDL failure; file-level transaction is not rollback protection",
     "Seeded ambiguous historical store_credit/credit_issued case; baseline 013 is refused pending row-specific review",
     "Blind reapplication of 022 fails as expected; resume must inspect per-effect state",
     "Source reconstruction unchanged; existing localhost review database untouched",
-    "Baseline gates tested: incomplete schema and unresolved 013 refused before ledger creation; 46 verified migration records plus audit hashes committed; idempotent replay and changed-schema refusal passed",
-    "Read-only data-preflight SQL syntax/execution verified on synthetic upgraded schema (22 result sets); real production data remains unreviewed"
+    "Baseline gates tested: incomplete schema and unresolved 013 refused before ledger creation; 50 verified migration records plus audit hashes committed; idempotent replay and changed-schema refusal passed",
+    "Read-only data-preflight SQL syntax/execution verified on synthetic upgraded schema (22 result sets); real production data remains unreviewed",
+    "Read-only data-preflight SQL syntax/execution verified on synthetic upgraded schema (25 result sets); real production data remains unreviewed",
+    "Local stabilisation reproduction: old 42-table schema to 50 checked migration effects, dependency-order missing-table creation, optional category nullability, idempotent ledger/date preservation verified in littora_stabilise_mwx0cymp; no real data rehearsal"
   ],
   "local_engine": {
     "version": "8.0.45",
@@ -3927,6 +3949,27 @@
     }
   ],
   "upgraded_columns": [
+    {
+      "table_name": "batch_locations",
+      "column_name": "batch_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "batch_locations",
+      "column_name": "location_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "batch_locations",
+      "column_name": "quantity",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
     {
       "table_name": "blog_posts",
       "column_name": "id",
@@ -4712,6 +4755,41 @@
       "default_value": "1"
     },
     {
+      "table_name": "credit_due_dates",
+      "column_name": "order_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "credit_due_dates",
+      "column_name": "due_date",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "credit_due_dates",
+      "column_name": "reason",
+      "column_type": "varchar(500)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "credit_due_dates",
+      "column_name": "updated_by",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "credit_due_dates",
+      "column_name": "updated_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
       "table_name": "credit_receipt_reversals",
       "column_name": "receipt_id",
       "column_type": "int unsigned",
@@ -4924,6 +5002,62 @@
     {
       "table_name": "customer_ledger",
       "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "customer_message_preferences",
+      "column_name": "customer_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "customer_message_preferences",
+      "column_name": "marketing",
+      "column_type": "tinyint(1)",
+      "nullable": "NO",
+      "default_value": "0"
+    },
+    {
+      "table_name": "customer_message_preferences",
+      "column_name": "service_messages",
+      "column_type": "tinyint(1)",
+      "nullable": "NO",
+      "default_value": "0"
+    },
+    {
+      "table_name": "customer_message_preferences",
+      "column_name": "unsubscribed",
+      "column_type": "tinyint(1)",
+      "nullable": "NO",
+      "default_value": "0"
+    },
+    {
+      "table_name": "customer_message_preferences",
+      "column_name": "version",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": "1"
+    },
+    {
+      "table_name": "customer_message_preferences",
+      "column_name": "reason",
+      "column_type": "varchar(500)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "customer_message_preferences",
+      "column_name": "updated_by",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "customer_message_preferences",
+      "column_name": "updated_at",
       "column_type": "timestamp",
       "nullable": "YES",
       "default_value": "CURRENT_TIMESTAMP"
@@ -5524,6 +5658,167 @@
       "default_value": "CURRENT_TIMESTAMP"
     },
     {
+      "table_name": "inventory_locations",
+      "column_name": "id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_locations",
+      "column_name": "name",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_locations",
+      "column_name": "is_active",
+      "column_type": "tinyint(1)",
+      "nullable": "NO",
+      "default_value": "1"
+    },
+    {
+      "table_name": "inventory_operations",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_operations",
+      "column_name": "operation",
+      "column_type": "varchar(40)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_operations",
+      "column_name": "request_key",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_operations",
+      "column_name": "request_hash",
+      "column_type": "char(64)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_operations",
+      "column_name": "reason",
+      "column_type": "varchar(500)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_operations",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_operations",
+      "column_name": "evidence",
+      "column_type": "json",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_operations",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "NO",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "customer_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "order_id",
+      "column_type": "int unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "purpose",
+      "column_type": "enum('credit','loyalty')",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "dedupe_key",
+      "column_type": "varchar(140)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "payload",
+      "column_type": "json",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "status",
+      "column_type": "enum('queued','unavailable','mocked','cancelled','sent','failed')",
+      "nullable": "NO",
+      "default_value": "queued"
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "provider_reference",
+      "column_type": "varchar(200)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "error",
+      "column_type": "varchar(500)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "created_by",
+      "column_type": "int unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "message_outbox",
+      "column_name": "updated_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
       "table_name": "message_routing_log",
       "column_name": "id",
       "column_type": "bigint unsigned",
@@ -5568,6 +5863,41 @@
     {
       "table_name": "message_routing_log",
       "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "operational_settings",
+      "column_name": "id",
+      "column_type": "tinyint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "operational_settings",
+      "column_name": "content",
+      "column_type": "json",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "operational_settings",
+      "column_name": "version",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": "1"
+    },
+    {
+      "table_name": "operational_settings",
+      "column_name": "updated_by",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "operational_settings",
+      "column_name": "updated_at",
       "column_type": "timestamp",
       "nullable": "YES",
       "default_value": "CURRENT_TIMESTAMP"
@@ -5769,6 +6099,13 @@
       "default_value": null
     },
     {
+      "table_name": "order_items",
+      "column_name": "product_snapshot",
+      "column_type": "json",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
       "table_name": "order_payments",
       "column_name": "id",
       "column_type": "int unsigned",
@@ -5884,6 +6221,13 @@
       "table_name": "order_returns",
       "column_name": "fifo_cost_total",
       "column_type": "decimal(16,2)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "order_returns",
+      "column_name": "disposition",
+      "column_type": "varchar(30)",
       "nullable": "YES",
       "default_value": null
     },
@@ -6073,6 +6417,13 @@
       "table_name": "orders",
       "column_name": "fulfilment_status",
       "column_type": "varchar(30)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "orders",
+      "column_name": "credit_balance_snapshot",
+      "column_type": "json",
       "nullable": "YES",
       "default_value": null
     },
@@ -6290,7 +6641,7 @@
       "table_name": "products",
       "column_name": "category_id",
       "column_type": "int unsigned",
-      "nullable": "NO",
+      "nullable": "YES",
       "default_value": null
     },
     {
@@ -6637,6 +6988,90 @@
       "default_value": "CURRENT_TIMESTAMP"
     },
     {
+      "table_name": "purchase_late_costs",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_late_costs",
+      "column_name": "purchase_order_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_late_costs",
+      "column_name": "charge_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_late_costs",
+      "column_name": "operation_id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_late_costs",
+      "column_name": "business_date",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_late_costs",
+      "column_name": "amount",
+      "column_type": "decimal(12,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_late_costs",
+      "column_name": "capitalized",
+      "column_type": "decimal(12,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_late_costs",
+      "column_name": "period_expense",
+      "column_type": "decimal(12,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_obligation_adjustments",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_obligation_adjustments",
+      "column_name": "purchase_order_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_obligation_adjustments",
+      "column_name": "amount",
+      "column_type": "decimal(12,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_obligation_adjustments",
+      "column_name": "operation_id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
       "table_name": "purchase_order_items",
       "column_name": "id",
       "column_type": "int unsigned",
@@ -6952,6 +7387,55 @@
       "default_value": "CURRENT_TIMESTAMP"
     },
     {
+      "table_name": "purchase_receipt_exceptions",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_receipt_exceptions",
+      "column_name": "purchase_order_item_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_receipt_exceptions",
+      "column_name": "operation_id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_receipt_exceptions",
+      "column_name": "disposition",
+      "column_type": "enum('quarantine','shortage')",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_receipt_exceptions",
+      "column_name": "quantity",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "purchase_receipt_exceptions",
+      "column_name": "quantity_remaining",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": "0"
+    },
+    {
+      "table_name": "purchase_receipt_exceptions",
+      "column_name": "unit_cost",
+      "column_type": "decimal(12,2)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
       "table_name": "quotations",
       "column_name": "id",
       "column_type": "int unsigned",
@@ -7232,6 +7716,202 @@
       "default_value": "CURRENT_TIMESTAMP"
     },
     {
+      "table_name": "report_fact_history",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_fact_history",
+      "column_name": "fact_key",
+      "column_type": "varchar(180)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_fact_history",
+      "column_name": "previous_hash",
+      "column_type": "char(64)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_fact_history",
+      "column_name": "previous_payload",
+      "column_type": "json",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_fact_history",
+      "column_name": "refresh_id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_fact_snapshots",
+      "column_name": "fact_key",
+      "column_type": "varchar(180)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_fact_snapshots",
+      "column_name": "fact_hash",
+      "column_type": "char(64)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_fact_snapshots",
+      "column_name": "payload",
+      "column_type": "json",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_fact_snapshots",
+      "column_name": "active",
+      "column_type": "tinyint(1)",
+      "nullable": "NO",
+      "default_value": "1"
+    },
+    {
+      "table_name": "report_fact_snapshots",
+      "column_name": "refresh_id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_refreshes",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_refreshes",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_refreshes",
+      "column_name": "source_hash",
+      "column_type": "char(64)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_refreshes",
+      "column_name": "facts_count",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_refreshes",
+      "column_name": "inserted_count",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_refreshes",
+      "column_name": "updated_count",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_refreshes",
+      "column_name": "retired_count",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_refreshes",
+      "column_name": "quality",
+      "column_type": "json",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "report_refreshes",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "return_inventory_lots",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "return_inventory_lots",
+      "column_name": "return_id",
+      "column_type": "int unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "return_inventory_lots",
+      "column_name": "unlinked_id",
+      "column_type": "bigint unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "return_inventory_lots",
+      "column_name": "variant_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "return_inventory_lots",
+      "column_name": "batch_id",
+      "column_type": "int unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "return_inventory_lots",
+      "column_name": "quantity",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "return_inventory_lots",
+      "column_name": "quantity_remaining",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "return_inventory_lots",
+      "column_name": "unit_cost",
+      "column_type": "decimal(12,2)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "return_inventory_lots",
+      "column_name": "received_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
       "table_name": "return_transactions",
       "column_name": "id",
       "column_type": "bigint unsigned",
@@ -7351,6 +8031,90 @@
       "default_value": "0"
     },
     {
+      "table_name": "shipment_submissions",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "shipment_submissions",
+      "column_name": "order_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "shipment_submissions",
+      "column_name": "request_key",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "shipment_submissions",
+      "column_name": "payload_hash",
+      "column_type": "char(64)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "shipment_submissions",
+      "column_name": "parcel",
+      "column_type": "json",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "shipment_submissions",
+      "column_name": "state",
+      "column_type": "enum('prepared','unavailable','mocked','submitted','failed','unknown','cancelled')",
+      "nullable": "NO",
+      "default_value": "prepared"
+    },
+    {
+      "table_name": "shipment_submissions",
+      "column_name": "tracking_number",
+      "column_type": "varchar(100)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "shipment_submissions",
+      "column_name": "provider_reference",
+      "column_type": "varchar(200)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "shipment_submissions",
+      "column_name": "error",
+      "column_type": "varchar(500)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "shipment_submissions",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "shipment_submissions",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "shipment_submissions",
+      "column_name": "updated_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
       "table_name": "stock_batches",
       "column_name": "id",
       "column_type": "int unsigned",
@@ -7410,6 +8174,20 @@
       "table_name": "stock_batches",
       "column_name": "purchase_order_item_id",
       "column_type": "int unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "stock_batches",
+      "column_name": "batch_reference",
+      "column_type": "varchar(100)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "stock_batches",
+      "column_name": "expires_on",
+      "column_type": "date",
       "nullable": "YES",
       "default_value": null
     },
@@ -7687,6 +8465,27 @@
       "default_value": "1"
     },
     {
+      "table_name": "supplier_variant_references",
+      "column_name": "supplier_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "supplier_variant_references",
+      "column_name": "variant_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "supplier_variant_references",
+      "column_name": "reference",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
       "table_name": "suppliers",
       "column_name": "id",
       "column_type": "int unsigned",
@@ -7767,6 +8566,76 @@
       "table_name": "tags",
       "column_name": "slug",
       "column_type": "varchar(60)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "unlinked_returns",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "unlinked_returns",
+      "column_name": "variant_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "unlinked_returns",
+      "column_name": "quantity",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "unlinked_returns",
+      "column_name": "approved_refund",
+      "column_type": "decimal(12,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "unlinked_returns",
+      "column_name": "method",
+      "column_type": "varchar(24)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "unlinked_returns",
+      "column_name": "account",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "unlinked_returns",
+      "column_name": "business_date",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "unlinked_returns",
+      "column_name": "disposition",
+      "column_type": "enum('quarantine','disposed')",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "unlinked_returns",
+      "column_name": "customer_id",
+      "column_type": "int unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "unlinked_returns",
+      "column_name": "operation_id",
+      "column_type": "bigint unsigned",
       "nullable": "NO",
       "default_value": null
     },
@@ -7915,6 +8784,153 @@
       "column_name": "updated_at",
       "column_type": "timestamp",
       "nullable": "NO",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "website_collection_reversals",
+      "column_name": "collection_id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collection_reversals",
+      "column_name": "business_date",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collection_reversals",
+      "column_name": "reason",
+      "column_type": "varchar(500)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collection_reversals",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collection_reversals",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
+      "default_value": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "id",
+      "column_type": "bigint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "order_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "amount",
+      "column_type": "decimal(12,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "method",
+      "column_type": "varchar(24)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "account",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "reference",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "business_date",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "tendered",
+      "column_type": "decimal(12,2)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "change_given",
+      "column_type": "decimal(12,2)",
+      "nullable": "NO",
+      "default_value": "0.00"
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "merchandise_amount",
+      "column_type": "decimal(12,2)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "recognized_fifo_cost",
+      "column_type": "decimal(14,2)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "request_key",
+      "column_type": "varchar(100)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "payload_hash",
+      "column_type": "char(64)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "reason",
+      "column_type": "varchar(500)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "website_collections",
+      "column_name": "created_at",
+      "column_type": "timestamp",
+      "nullable": "YES",
       "default_value": "CURRENT_TIMESTAMP"
     },
     {
@@ -8123,6 +9139,10 @@
   ],
   "expected_schema": [
     {
+      "table": "batch_locations",
+      "sha256": "be83116b38b79d17523c4ae29d1e4fad64ab30245ff0a4daf52ca07c8bf2b955"
+    },
+    {
       "table": "blog_posts",
       "sha256": "11a7f1ccd226ddf6fbfb5900405f386cfaa1c1d5363a5d7395b4a7aa59da4034"
     },
@@ -8175,6 +9195,10 @@
       "sha256": "07cfc52233830b3073d7b0e9d5df243cb9a18aee8d3585888a5e2d2e328fa284"
     },
     {
+      "table": "credit_due_dates",
+      "sha256": "a03ffec1601c5fccacba3fbc77d90d59424a140c7b38f7316f5934a2e6160940"
+    },
+    {
       "table": "credit_receipt_reversals",
       "sha256": "c029991876e083ae741d8559f9cc6329fcbf9f71a9c945028eac876577d8749d"
     },
@@ -8185,6 +9209,10 @@
     {
       "table": "customer_ledger",
       "sha256": "c98daf57da47e1e8e1cd1d0020fe52e30d2d531473add7e25f2624bd753702d7"
+    },
+    {
+      "table": "customer_message_preferences",
+      "sha256": "a3f6de5307171e3757620dfc4ba791c2115d65d29c9df4bd6b47e2122c435d5d"
     },
     {
       "table": "customers",
@@ -8227,8 +9255,24 @@
       "sha256": "0b8f85ccfcef47c6a35a2045d8de3c8fd529f5e6f3827b08fdb9c4515a463391"
     },
     {
+      "table": "inventory_locations",
+      "sha256": "37f49ae1d0727f67c6045a52062f33edde17a14f6aac95a85dce37ebe116f275"
+    },
+    {
+      "table": "inventory_operations",
+      "sha256": "d25edfa103111c9b7abc6c44e16a0fe261c9f0fec44e0670a29f4bd1f1692975"
+    },
+    {
+      "table": "message_outbox",
+      "sha256": "24aa425a521c1a0ffb2255e9f8ee29f05006669df590e86fba5acb7128b5dff7"
+    },
+    {
       "table": "message_routing_log",
       "sha256": "be169e3e126bd7629c1399d350a4adb027c68b156275e28c18b2e652cae25afd"
+    },
+    {
+      "table": "operational_settings",
+      "sha256": "2d2e07e1113fa695fb2d20e1835e415fb57d53d4b21df0df6e5071eacc5ca339"
     },
     {
       "table": "order_deliveries",
@@ -8236,7 +9280,7 @@
     },
     {
       "table": "order_items",
-      "sha256": "c724070c12a3a7ccb7f44978457c6c193231fdbde623ae73781bc92d9f9b12f5"
+      "sha256": "e124300aefaa623318d63bfd7ef03e2343ef25c3d7d8d2393b43386add373a33"
     },
     {
       "table": "order_payments",
@@ -8244,7 +9288,7 @@
     },
     {
       "table": "order_returns",
-      "sha256": "1f593e4f2a912886783838ad389c9d2a78af882180299afa7c87c421be6ad768"
+      "sha256": "6ca4b06c7c1051af3de41d6541987e1b9a85461fcbb92fe9740c945869371727"
     },
     {
       "table": "order_status_history",
@@ -8252,7 +9296,7 @@
     },
     {
       "table": "orders",
-      "sha256": "c1141f012ad88b769cb9b229e3df920cf1af248672142c8d63d068e0429b9110"
+      "sha256": "a4f6d5cdb787ef138d491c5fcf1083fdfbc309271fdda58cc95ac5d384a84da6"
     },
     {
       "table": "product_images",
@@ -8268,7 +9312,7 @@
     },
     {
       "table": "products",
-      "sha256": "731f571162c9a41642a8204a8def9f04ef125ba8891fdb36b3565b6ce1596b54"
+      "sha256": "7f1a22d4e56e815d3e6e067a85d62c3ed2947b551520469b93aada99af91a268"
     },
     {
       "table": "promotion_bundle_items",
@@ -8291,6 +9335,14 @@
       "sha256": "c7837301706a5749ecb6b936dde0a2276419e55023c7ca311661a49c2ddce30e"
     },
     {
+      "table": "purchase_late_costs",
+      "sha256": "9dbfd4b955f9ef65ffc40da6010c5857455114cd8429d7447fa38b5463ed556f"
+    },
+    {
+      "table": "purchase_obligation_adjustments",
+      "sha256": "0ec6e969edd1fc5ce703d0405cd46adac34e57850e2747a5fbd5f78f829e585f"
+    },
+    {
       "table": "purchase_order_items",
       "sha256": "e669f7bd75f09c17b933456cca798a4d7b4c295a68b52980f31ef72a1c761c76"
     },
@@ -8311,6 +9363,10 @@
       "sha256": "87b89bc9392a675e88cf3e5ba360f63b1b2677cc1a09d2c873a43caae2eab1ba"
     },
     {
+      "table": "purchase_receipt_exceptions",
+      "sha256": "5982a5b9837abdc8a7f2f57908b324a962f5612877032743519d1c3f0c1eaae6"
+    },
+    {
       "table": "quotations",
       "sha256": "73354cce008c04ff512850597b9017bb091c482963dea51993d99e1c3103fcb9"
     },
@@ -8327,6 +9383,22 @@
       "sha256": "a389faa11908bf2ecb104026e539d71db53a870ae2840e2e2c0fba80bf4b42ac"
     },
     {
+      "table": "report_fact_history",
+      "sha256": "fbf86a4c24dc542c4c4df53cfd96c9c228be703edb97fb91abe44e7c2b3ec9fa"
+    },
+    {
+      "table": "report_fact_snapshots",
+      "sha256": "b0dd72d61af579323372d4817b761ed4bac03205728a196ff6728577e08f898a"
+    },
+    {
+      "table": "report_refreshes",
+      "sha256": "a208d774f5b0ce18a5d4e478cf941590a81b093db818005193c2d12e8ed23c0f"
+    },
+    {
+      "table": "return_inventory_lots",
+      "sha256": "969380cb23f7b836e01dddc4b2424be1962ebca75fa331122e4b3ef70466ac22"
+    },
+    {
       "table": "return_transactions",
       "sha256": "90ae3102f13680978e524e5bc1eb24bd13a58bfb071304e5c5ad6816263e6139"
     },
@@ -8335,8 +9407,12 @@
       "sha256": "ef9d0f878df94c4f21c43a064139156ae8c15f0fbb15bb371ce94a6469ff2379"
     },
     {
+      "table": "shipment_submissions",
+      "sha256": "0f805be0ab3b2f03906f120e16963a2164ee4cf3a84526b25fe2d69fed8952f3"
+    },
+    {
       "table": "stock_batches",
-      "sha256": "e5037d559729981d874589774bca4afba53db9a966a1ca34112d4fefd334ec7c"
+      "sha256": "a4bcb6232725c413ebe6887a74b4fde8864e2292b453d86f4fac62fb9c748366"
     },
     {
       "table": "stock_movements",
@@ -8347,12 +9423,20 @@
       "sha256": "50bc4352f6645e63192280e9f00ae47b46673255a32e44436425a6b703be7daf"
     },
     {
+      "table": "supplier_variant_references",
+      "sha256": "ad5825863fa5abdaf09a8d6c585bfde79f38e4513146a641827412e09040b5c7"
+    },
+    {
       "table": "suppliers",
       "sha256": "e823b416efb6a061b2bb9e9db1f99e8c28201a3b10826fa4496ce2f193859909"
     },
     {
       "table": "tags",
       "sha256": "f24da69d244157b023c29d4c743cc4ecddf80a3630af97fb8cb9096ca3e97a4c"
+    },
+    {
+      "table": "unlinked_returns",
+      "sha256": "7d6b8ebd2a8d14599873d00d50c5a010b360fc3f209641405e0317a449d42f9e"
     },
     {
       "table": "user_permissions",
@@ -8369,6 +9453,14 @@
     {
       "table": "website_category_filters",
       "sha256": "8ff3ff60ca59879929b1308a6507c2d876c10c8aebeda008ddf0d27f21aaf150"
+    },
+    {
+      "table": "website_collection_reversals",
+      "sha256": "9868cd5281ec3aebee7da9d2bd2e4c6e79d44e404ec799efc80de1a63497902b"
+    },
+    {
+      "table": "website_collections",
+      "sha256": "bcd0c155eeef2f253f989de6dd04f97487c8eb7994738bb9fe9cb27cb534c8d4"
     },
     {
       "table": "website_content",
@@ -8394,5 +9486,86 @@
       "table": "website_variant_attributes",
       "sha256": "35cf68a907e0cbbae4fdc819d9f754e8876bcefb2140f0b87bf65573e1539306"
     }
-  ]
+  ],
+  "legacy_source_safety": {
+    "date": "2026-11-26",
+    "scope": "Guard headers only; source/CREATE payloads unchanged. Existing schema rehearsal retained; no new schema/production-data rehearsal claimed.",
+    "files": [
+      {
+        "file": "backend/reset_db.sql",
+        "guarded_source_sha256": "09f92b614097b35bb465752e6829d9f793fdff23836af044b2fa67c0e6f1e61f",
+        "preserved_payload_sha256": "28a698a8e153784ddfcf983ae84e05750333aba1b7aba1737b75915e4bd7bf49"
+      },
+      {
+        "file": "backend/seed_blog.sql",
+        "guarded_source_sha256": "f73b7149415d4711973d9e9ac77ac23d9320307495d697128e9e3e7a6d9839f3",
+        "preserved_payload_sha256": "175f716af5675e89765ddd7dd830b8cf4c6220572c720283cd9f9e4cdb79c4eb"
+      },
+      {
+        "file": "backend/seed_website_demo.sql",
+        "guarded_source_sha256": "b4ccfa5818551e7be8647cec8e9c8154cbcbda448d40204f2dedd21b88aca4c1",
+        "preserved_payload_sha256": "3c03341454ed055428ff189ba983c158b5a5937f96df1890c9454f678caf241a"
+      },
+      {
+        "file": "backend/fix_vps_data.sql",
+        "guarded_source_sha256": "2956710cda8ef37259d187c5d2e4649d38c1dea8484f54508764b529231119e1",
+        "preserved_payload_sha256": "82af63cabe19db8c818984d33bddf82533626aef30f8d0daf025cff1643dc8d9"
+      },
+      {
+        "file": "backend/migrations/add_expense_tracking.sql",
+        "guarded_source_sha256": "e2391ad35747c95f285543b72c8a666a24fe1ff0d7caf96100f24f6a24d54ef6",
+        "preserved_payload_sha256": "ea4453604499ba1d8140ea76327fdb8974d2f053b3fdd068bef53b58ff103d8d"
+      },
+      {
+        "file": "backend/migrations/split_store_credit_pay_later.sql",
+        "guarded_source_sha256": "7cc21f489ada0c63c19dd462a57537fe89fd4ac3c977f250bdaa66c78ce22e6f",
+        "preserved_payload_sha256": "a1584be8faf89a25df4c8c74c5694bd913907ba8cdd7c48c5591f48efa4d9b3b"
+      },
+      {
+        "file": "database/seed_demo_data.sql",
+        "guarded_source_sha256": "07abc74870c1fc97a0ad69ab5c0d28533e800ad5ef59031645a13c7bdaafdfd7",
+        "preserved_payload_sha256": "0c840dad4ed2a762fc6be86fa2bd7ccb1c33e0479b6adcae6d47199a017b9a6d"
+      },
+      {
+        "file": "database/fix_credit_signs.sql",
+        "guarded_source_sha256": "8ed5f869583e8239c7e06bb8afb1c02ac530e1da8cefc2b1dc522d01c1f566a9",
+        "preserved_payload_sha256": "cbf50e14ba6bc42f6b7fd69b60f52177faf72000d1acafb150c140b3e4748afb"
+      },
+      {
+        "file": "scripts/print-fixtures.sql",
+        "guarded_source_sha256": "de1a8ce5dbeff8fb8273f6a32bf53567fcef5c3f13ce2ed36938b264c6ffdd9e",
+        "preserved_payload_sha256": "998f2b461562c1e7b756ce7298cde6d5dd8a6902e68d29897d4e15119039bcc5"
+      },
+      {
+        "file": "database/blog_data.sql",
+        "guarded_source_sha256": "b1a5262177878496c042f8b9fafee7599c68b3d815b43f55e64d4ed2e988d677",
+        "preserved_payload_sha256": "2de23a865d3fa75941c3dc1f1ae6ab578d91c87943609831c62c1f9baf764bf7"
+      },
+      {
+        "file": "database/blog_insert.sql",
+        "guarded_source_sha256": "e594e39976f4f4c84cc56bcc9f101083a986eb791a438126072f9fe6ef523120",
+        "preserved_payload_sha256": "0150b79180df97e871e887440e11f52c2f8229c38be7fc34602123bffe8adfaf"
+      },
+      {
+        "file": "database/babystore_schema.sql",
+        "guarded_source_sha256": "955d334f3c30773ba38cb04dc65df8fd304a6129647feda5d496ad1adfc1fe26",
+        "preserved_payload_sha256": "4a1691841ab291edd6bd0bc6cffb65d72517e1dd26044e298b2bea32a30a133f"
+      },
+      {
+        "file": "database/full_schema.sql",
+        "guarded_source_sha256": "867a32e6d3caedd6aaccc7e3988e202bbc08c5d1ff5ad0629719d80683476275",
+        "preserved_payload_sha256": "907890a44f4383ff94e83fa0eecf39f91e09260c6f8831b874a8503e2b08f69c"
+      },
+      {
+        "file": "database/full_sync.sql",
+        "guarded_source_sha256": "4c4d72f43eecc4ba2a8c432e110ecfae9dbe4dd735c019070511f5ff5d60437a",
+        "preserved_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "file": "database/vps_schema_sync.sql",
+        "guarded_source_sha256": "264734329a498e41650b460aa9e9c589fcd4439eb20cb591954ffc8ba6cb8ed2",
+        "preserved_payload_sha256": "4fe706cedbd274d7206ea2c62a0eae2d57373fc251f49c54a0778bba654b4e5a"
+      }
+    ]
+  }
 }

@@ -6,9 +6,8 @@ async function salesReport({ from, to }) {
   const [orders] = await db.query(`
     SELECT o.id, o.order_number, o.created_at, o.channel, o.status,
            o.fulfillment_type, o.delivery_fee, o.grand_total,
-           COALESCE((SELECT SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0))
-             FROM order_items oi WHERE oi.order_id = o.id), 0) AS item_revenue,
-           COALESCE((SELECT SUM(r.quantity * oi2.unit_price)
+           ${fin.NET_REVENUE_SUBQUERY} AS item_revenue,
+           COALESCE((SELECT SUM(r.refund_amount)
              FROM order_returns r JOIN order_items oi2 ON oi2.id = r.order_item_id
              WHERE r.order_id = o.id), 0) AS returned_revenue,
            c.full_name AS customer_name, c.phone AS customer_phone,
@@ -18,7 +17,7 @@ async function salesReport({ from, to }) {
     FROM orders o
     LEFT JOIN customers c ON c.id = o.customer_id
     LEFT JOIN users u ON u.id = o.cashier_id
-    WHERE o.created_at >= ? AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+    WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < DATE_ADD(?, INTERVAL 1 DAY)
       AND o.status NOT IN ('cancelled')
     ORDER BY o.created_at DESC
   `, [from, to]);
@@ -30,10 +29,9 @@ async function salesReport({ from, to }) {
            COALESCE(SUM(CASE WHEN sub.fulfillment_type = 'courier_delivery' THEN sub.delivery_fee ELSE 0 END), 0) AS delivery_courier
     FROM (
       SELECT o.id, o.fulfillment_type, o.delivery_fee,
-             COALESCE((SELECT SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0))
-               FROM order_items oi WHERE oi.order_id = o.id), 0) AS item_revenue
+             ${fin.NET_REVENUE_SUBQUERY} AS item_revenue
       FROM orders o
-      WHERE o.created_at >= ? AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+      WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < DATE_ADD(?, INTERVAL 1 DAY)
         AND o.status IN ${fin.SETTLED}
     ) sub
   `, [from, to]);
@@ -46,7 +44,7 @@ async function salesReport({ from, to }) {
            COALESCE(SUM(r.refund_amount), 0) AS refund_total
     FROM order_returns r
     JOIN orders o ON o.id = r.order_id
-    WHERE o.created_at >= ? AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+    WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < DATE_ADD(?, INTERVAL 1 DAY)
       AND o.status IN ${fin.SETTLED}
   `, [from, to]);
 
@@ -150,13 +148,13 @@ async function stockReport({ low_only, category_id, brand_id, sort_by }) {
 
   const [[valuation]] = await db.query(`
     SELECT COALESCE(SUM(pv.current_stock * pv.retail_price), 0) AS total_retail_value,
-           COALESCE(SUM(pv.current_stock * pv.cost_price), 0) AS total_cost_value
+           IF(NOT EXISTS(SELECT 1 FROM product_variants v JOIN products p2 ON p2.id=v.product_id WHERE v.is_active=1 AND p2.is_active=1 AND v.current_stock<>(SELECT COALESCE(SUM(b.quantity_remaining),0) FROM stock_batches b WHERE b.variant_id=v.id)) AND NOT EXISTS(SELECT 1 FROM stock_batches b JOIN product_variants v ON v.id=b.variant_id JOIN products p2 ON p2.id=v.product_id WHERE v.is_active=1 AND p2.is_active=1 AND b.quantity_remaining>0 AND b.unit_cost IS NULL),(SELECT COALESCE(SUM(b.quantity_remaining*b.unit_cost),0) FROM stock_batches b JOIN product_variants v ON v.id=b.variant_id JOIN products p2 ON p2.id=v.product_id WHERE v.is_active=1 AND p2.is_active=1),NULL) AS total_cost_value
     FROM product_variants pv
     JOIN products p ON p.id = pv.product_id
     WHERE pv.is_active = TRUE AND p.is_active = TRUE
   `);
 
-  return { variants, valuation };
+  return { variants, valuation, valuation_basis:'Remaining evidenced FIFO pool cost; excludes separately held quarantine. Missing costs or undocumented stock make cost valuation unresolved. Retail value uses current catalogue prices.' };
 }
 
 async function customerReport() {
@@ -219,7 +217,7 @@ async function profitReport({ from, to }) {
     LEFT JOIN customers c ON c.id = o.customer_id
     JOIN order_items oi ON oi.order_id = o.id
     LEFT JOIN product_variants pv ON pv.id = oi.variant_id
-    WHERE o.created_at >= ? AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+    WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < DATE_ADD(?, INTERVAL 1 DAY)
       AND o.status IN ${fin.SETTLED}
     GROUP BY o.id
     ORDER BY o.created_at DESC
@@ -235,7 +233,7 @@ async function profitReport({ from, to }) {
     LEFT JOIN customers c ON c.id = o.customer_id
     JOIN order_items oi ON oi.order_id = o.id
     LEFT JOIN product_variants pv ON pv.id = oi.variant_id
-    WHERE o.created_at >= ? AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+    WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < DATE_ADD(?, INTERVAL 1 DAY)
       AND o.status IN ${fin.IN_TRANSIT}
     GROUP BY o.id
     ORDER BY o.created_at DESC
@@ -243,20 +241,20 @@ async function profitReport({ from, to }) {
 
   for (const o of orders) {
     o.revenue = Number(o.revenue);
-    o.cogs = Number(o.gross_cogs);
-    o.profit = o.revenue - o.cogs;
+    o.cogs = o.gross_cogs==null?null:Number(o.gross_cogs);
+    o.profit = o.cogs==null?null:o.revenue - o.cogs;
   }
 
   const [byProduct] = await db.query(`
     SELECT p.name AS product_name, pv.variant_label, pv.id AS variant_id,
            SUM(oi.quantity) AS units_sold,
-           SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0)) AS revenue,
-           SUM(COALESCE(oi.fifo_cost_total, oi.quantity * COALESCE(oi.cost_price_snapshot, 0))) AS cogs
+           IF(COUNT(*)=COUNT(oi.refund_paid_amount),SUM(oi.refund_paid_amount-COALESCE((SELECT SUM(r.refund_amount) FROM order_returns r WHERE r.order_item_id=oi.id),0)),NULL) AS revenue,
+           IF(COUNT(*)=COUNT(oi.fifo_cost_total),SUM(oi.fifo_cost_total-COALESCE((SELECT SUM(r.fifo_cost_total) FROM order_returns r WHERE r.order_item_id=oi.id AND r.restock=1),0)),NULL) AS cogs
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     LEFT JOIN product_variants pv ON pv.id = oi.variant_id
     JOIN products p ON p.id = pv.product_id
-    WHERE o.created_at >= ? AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+    WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < DATE_ADD(?, INTERVAL 1 DAY)
       AND o.status IN ${fin.SETTLED}
     GROUP BY pv.id
     ORDER BY revenue DESC
@@ -266,9 +264,9 @@ async function profitReport({ from, to }) {
     product_name: r.product_name,
     variant_label: r.variant_label,
     units_sold: Number(r.units_sold),
-    revenue: Number(r.revenue),
-    cogs: Number(r.cogs),
-    profit: Number(r.revenue) - Number(r.cogs),
+    revenue: r.revenue==null?null:Number(r.revenue),
+    cogs: r.cogs==null?null:Number(r.cogs),
+    profit: r.revenue==null||r.cogs==null?null:Number(r.revenue) - Number(r.cogs),
   })).filter(v => v.units_sold > 0).sort((a, b) => b.profit - a.profit);
 
   const total_revenue = orders.reduce((s, o) => s + o.revenue, 0);
@@ -286,7 +284,7 @@ async function profitReport({ from, to }) {
   // Daily trend from settled orders
   const trendMap = {};
   for (const o of orders) {
-    const d = new Date(o.created_at).toISOString().slice(0, 10);
+    const d = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date(o.created_at));
     if (!trendMap[d]) trendMap[d] = { date: d, revenue: 0, cogs: 0 };
     trendMap[d].revenue += o.revenue;
     trendMap[d].cogs += o.cogs;
@@ -316,7 +314,7 @@ async function dataHealthCheck() {
   `);
   results.credit_balance = {
     name: 'Credit Balance vs Ledger',
-    fixable: true,
+    fixable: false,
     rows: creditMismatches.map(r => ({ ...r, stored_balance: Number(r.stored_balance), ledger_balance: Number(r.ledger_balance), drift: Number(r.drift) })),
   };
 
@@ -332,7 +330,7 @@ async function dataHealthCheck() {
   `);
   results.points_balance = {
     name: 'Loyalty Points vs Ledger',
-    fixable: true,
+    fixable: false,
     rows: pointsMismatches.map(r => ({ ...r, stored_points: Number(r.stored_points), ledger_points: Number(r.ledger_points), drift: Number(r.drift) })),
   };
 
@@ -352,7 +350,7 @@ async function dataHealthCheck() {
   `);
   results.stock_balance = {
     name: 'Stock vs Movements',
-    fixable: true,
+    fixable: false,
     rows: stockMismatches.map(r => ({ ...r, stored_stock: Number(r.stored_stock), movement_stock: Number(r.movement_stock), drift: Number(r.drift) })),
   };
 
@@ -382,14 +380,14 @@ async function dataHealthCheck() {
   const [[salesRev]] = await db.query(`
     SELECT COALESCE(SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0)), 0) AS revenue
     FROM orders o JOIN order_items oi ON oi.order_id = o.id
-    WHERE o.created_at >= ? AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY) AND o.status IN ${fin.SETTLED}
+    WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < DATE_ADD(?, INTERVAL 1 DAY) AND o.status IN ${fin.SETTLED}
   `, [from, to]);
   const [[profitRev]] = await db.query(`
     SELECT COALESCE(SUM(sub.revenue), 0) AS revenue FROM (
       SELECT o.id,
         COALESCE(SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0)), 0) AS revenue
       FROM orders o JOIN order_items oi ON oi.order_id = o.id
-      WHERE o.created_at >= ? AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY) AND o.status IN ${fin.SETTLED}
+      WHERE DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) >= ? AND DATE(CONVERT_TZ(o.created_at,@@session.time_zone,'+05:30')) < DATE_ADD(?, INTERVAL 1 DAY) AND o.status IN ${fin.SETTLED}
       GROUP BY o.id
     ) sub
   `, [from, to]);
@@ -483,43 +481,9 @@ async function dataHealthCheck() {
   return results;
 }
 
-async function fixCreditBalances() {
-  const [result] = await db.query(`
-    UPDATE customers c
-    SET c.credit_balance = (
-      SELECT COALESCE(SUM(cl.credit_delta), 0) FROM customer_ledger cl WHERE cl.customer_id = c.id
-    )
-    WHERE c.credit_balance != (
-      SELECT COALESCE(SUM(cl2.credit_delta), 0) FROM customer_ledger cl2 WHERE cl2.customer_id = c.id
-    )
-  `);
-  return { fixed: result.affectedRows };
-}
-
-async function fixPointsBalances() {
-  const [result] = await db.query(`
-    UPDATE customers c
-    SET c.loyalty_points_balance = (
-      SELECT COALESCE(SUM(cl.points_delta), 0) FROM customer_ledger cl WHERE cl.customer_id = c.id
-    )
-    WHERE c.loyalty_points_balance != (
-      SELECT COALESCE(SUM(cl2.points_delta), 0) FROM customer_ledger cl2 WHERE cl2.customer_id = c.id
-    )
-  `);
-  return { fixed: result.affectedRows };
-}
-
-async function fixStockBalances() {
-  const [result] = await db.query(`
-    UPDATE product_variants pv
-    SET pv.current_stock = (
-      SELECT COALESCE(SUM(sm.change_qty), 0) FROM stock_movements sm WHERE sm.variant_id = pv.id
-    )
-    WHERE pv.current_stock != (
-      SELECT COALESCE(SUM(sm2.change_qty), 0) FROM stock_movements sm2 WHERE sm2.variant_id = pv.id
-    )
-  `);
-  return { fixed: result.affectedRows };
-}
-
+// A mismatch does not prove that the historical ledger is complete. Never zero
+// balances or stock by treating missing opening evidence as a known zero.
+async function fixCreditBalances(){throw Error('Bulk credit rewriting is disabled. Reconcile original opening balances and receipt evidence individually.');}
+async function fixPointsBalances(){throw Error('Bulk loyalty rewriting is disabled. Preserve existing balances and reconcile original ledger evidence individually.');}
+async function fixStockBalances(){throw Error('Bulk stock rewriting is disabled. Use audited physical counts and original FIFO receipt reconciliation in Inventory.');}
 module.exports = { salesReport, creditReport, purchaseReport, stockReport, customerReport, profitReport, dataHealthCheck, fixCreditBalances, fixPointsBalances, fixStockBalances };

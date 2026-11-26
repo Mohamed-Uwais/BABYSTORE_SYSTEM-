@@ -24,6 +24,7 @@ module.exports=async function quoteCart(body,{db,deliveryModel,applyPromotions})
          WHERE pv.id = ? AND pv.is_active = TRUE AND p.is_active = TRUE AND p.show_on_website = TRUE`, [item.variantId]
       );
       if (!variant) throw badRequest('A cart product is no longer available');
+      variant.available_stock=Number(variant.available_stock)-await require('./stockExpiry').expired(db,item.variantId);
       if(Number(variant.available_stock)<item.qty)throw badRequest(`Insufficient stock for ${variant.product_name||'a cart item'}${variant.variant_label?` (${variant.variant_label})`:''}. Available: ${Math.max(0,Number(variant.available_stock))}. Update your cart to continue.`);
       item.price=require('../utils/variantInput').sellingPrice(variant);
       Object.assign(item, { product_id: variant.product_id, category_id: variant.category_id, brand_id: variant.brand_id });

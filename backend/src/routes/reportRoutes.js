@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const c = require('../controllers/reportController');
 const ownerOnly=require('../middleware/authMiddleware').restrictTo('owner');
+router.get('/analytics',ownerOnly,async(req,res,next)=>{try{res.json({data:await require('../models/releaseAnalytics').report(req.query)})}catch(e){next(e)}});
 
 router.get('/sales', c.salesReport);
 router.get('/collections',ownerOnly,async(req,res,next)=>{try{res.json({data:await require('../models/collectionModel').report(req.query)});}catch(error){next(error);}});

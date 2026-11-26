@@ -1,3 +1,4 @@
+import {ShipmentControls} from '../components/ReleaseControls';
 import OrderProgress from '../components/OrderProgress';
 import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -72,13 +73,15 @@ export default function Deliveries() {
 
   async function saveTracking() {
     if (!trackingModal || !trackingInput.trim()) return;
+    const reason=trackingModal.tracking_number&&trackingModal.tracking_number!==trackingInput.trim()?window.prompt('Explain this tracking correction (recorded in the audit history)'):undefined;
+    if(trackingModal.tracking_number&&trackingModal.tracking_number!==trackingInput.trim()&&!reason?.trim())return;
     setSaving(true);
     try {
-      await client.put(`/deliveries/${trackingModal.id}/tracking`, { tracking_number: trackingInput.trim() });
+      await client.put(`/deliveries/${trackingModal.id}/tracking`, { tracking_number: trackingInput.trim(),reason:reason||'Initial tracking assignment' });
       setTrackingModal(null);
       setTrackingInput('');
       load();
-    } catch {} finally { setSaving(false); }
+    } catch(e) {toast.error(e.response?.data?.message||'Tracking could not be saved');} finally { setSaving(false); }
   }
 
   async function saveStatus() {
@@ -106,10 +109,7 @@ export default function Deliveries() {
   function getTrackUrl(order) {
     if (!order.tracking_number) return null;
     if (order.tracking_url_template) {
-      return order.tracking_url_template.replace('{tracking_number}', order.tracking_number);
-    }
-    if (order.courier_code === 'fardar') {
-      return `https://www.google.com/search?q=fardar+express+tracking+${encodeURIComponent(order.tracking_number)}`;
+      try{const url=new URL(order.tracking_url_template.replace(/\{tracking(?:_number)?\}/g,encodeURIComponent(order.tracking_number)));return url.protocol==='https:'?url.href:null;}catch{return null;}
     }
     return null;
   }
@@ -176,6 +176,7 @@ export default function Deliveries() {
 
   return (
     <PageWrapper className="flex h-full flex-col bg-slate-50 dark:bg-slate-950">
+      <ShipmentControls/>
       <div className="flex-1 overflow-y-auto p-4 md:p-6">
         <motion.div {...staggerContainer} className="mx-auto max-w-6xl">
           <motion.div {...fadeUp} className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

@@ -1,4 +1,6 @@
+import {ReturnStockControls,ArchivesAndReferences} from '../components/ReleaseControls';
 import {WarrantyEditor} from '../components/Warranty';
+import StockControls from '../components/StockControls';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import client from '../api/client';
@@ -182,7 +184,7 @@ const ic = 'rounded-xl border border-slate-200 px-2.5 py-1.5 text-sm outline-non
 
 export default function Inventory() {
   const toast = useToast();
-  const { hasPermission } = useAuth();
+  const { hasPermission,user } = useAuth();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
@@ -196,6 +198,10 @@ export default function Inventory() {
   const [editingVariant, setEditingVariant] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [invSearch, setInvSearch] = useState('');
+  const [inventoryFilters,setInventoryFilters]=useState({category:'',brand:'',low:false,visibility:'',sort:'name'});
+  const [metricDates,setMetricDates]=useState({from:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()),to:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date())}),[performance,setPerformance]=useState(null);
+  const ownerAccess=['owner','admin'].includes(user?.role);
+  useEffect(()=>{setPerformance(null);if(ownerAccess)client.get('/inventory/performance',{params:metricDates}).then(r=>setPerformance(r.data.data)).catch(()=>setError('Cannot load dated inventory performance'));},[ownerAccess,metricDates.from,metricDates.to]);
   const [scannerOpen, setScannerOpen] = useState(false);
   const searchTimer = useRef(null);
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -238,8 +244,10 @@ export default function Inventory() {
   }, [invSearch]);
 
   const filteredGrouped = useMemo(() => {
-    return filterInventoryGroups(grouped, debouncedSearch);
-  }, [grouped, debouncedSearch]);
+    const matches=filterInventoryGroups(grouped, debouncedSearch).filter(p=>(!inventoryFilters.category||String(p.category_id)===inventoryFilters.category)&&(!inventoryFilters.brand||String(p.brand_id)===inventoryFilters.brand)&&(!inventoryFilters.low||p.variants.some(v=>Number(v.current_stock)<=Number(v.low_stock_threshold||5)))&&(!inventoryFilters.visibility||(inventoryFilters.visibility==='shown'?!!p.show_on_website:!p.show_on_website)));
+    const metric=p=>{if(inventoryFilters.sort==='price')return Math.min(...p.variants.map(v=>Number(v.retail_price)));const values=p.variants.map(v=>performance?.rows.find(x=>x.variant_id===v.variant_id));if(inventoryFilters.sort==='margin')return values.some(v=>v?.margin==null)?null:values.reduce((n,v)=>n+v.margin,0);return values.reduce((n,v)=>n+Number(v?.units_sold||0)-Number(v?.returned_units||0),0)};
+    return matches.slice().sort((a,b)=>inventoryFilters.sort==='name'?a.name.localeCompare(b.name):metric(a)==null?1:metric(b)==null?-1:inventoryFilters.sort==='price'?metric(a)-metric(b):metric(b)-metric(a));
+  }, [grouped, debouncedSearch,inventoryFilters,performance]);
 
   const flatVariants = useMemo(() => {
     return filteredGrouped.flatMap(p =>
@@ -273,6 +281,11 @@ export default function Inventory() {
     <PageWrapper className="flex h-full flex-col bg-slate-50 dark:bg-slate-950">
       <div className="flex-1 overflow-y-auto p-4 md:p-6">
         <div className="mx-auto max-w-5xl space-y-6">
+          <div className="flex flex-wrap gap-3"><label>Category<select value={inventoryFilters.category} onChange={e=>setInventoryFilters({...inventoryFilters,category:e.target.value})}><option value="">All categories</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Brand<select value={inventoryFilters.brand} onChange={e=>setInventoryFilters({...inventoryFilters,brand:e.target.value})}><option value="">All brands</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label><input type="checkbox" checked={inventoryFilters.low} onChange={e=>setInventoryFilters({...inventoryFilters,low:e.target.checked})}/>Low pool stock</label><label>Website<select value={inventoryFilters.visibility} onChange={e=>setInventoryFilters({...inventoryFilters,visibility:e.target.value})}><option value="">All visibility</option><option value="shown">Manually shown</option><option value="hidden">Manually hidden</option></select></label><label>Sort<select value={inventoryFilters.sort} onChange={e=>setInventoryFilters({...inventoryFilters,sort:e.target.value})}><option value="name">Name</option><option value="price">Selling price</option>{ownerAccess&&<><option value="sales">Net units in bill period</option><option value="margin">FIFO gross profit in bill period</option></>}</select></label><button onClick={()=>setInventoryFilters({category:'',brand:'',low:false,visibility:'',sort:'name'})}>Clear inventory filters</button></div>
+          {ownerAccess&&<div><label>Bill dates from<input type="date" value={metricDates.from} onChange={e=>setMetricDates({...metricDates,from:e.target.value})}/></label><label>To<input type="date" value={metricDates.to} onChange={e=>setMetricDates({...metricDates,to:e.target.value})}/></label><p>{performance?.basis}</p></div>}
+          <StockControls/>          <ReturnStockControls/><ArchivesAndReferences/>
+
+          <p className="text-sm text-slate-500">Product stock below is the saleable pool, including reserved units and excluding quarantine. Use Stock controls for physical, reserved and available sellable totals. Counts and adjustments must exclude quarantined goods.</p>
           <div className="flex items-center justify-between">
             <h1 className="text-lg font-semibold text-slate-900 dark:text-white">Inventory</h1>
             <button onClick={() => setShowAddProduct((v) => !v)}
@@ -819,12 +832,11 @@ function AddProductForm({ categories, brands, onCreated, onError, onCatalogChang
   async function submit(e) {
     e.preventDefault();
     onError('');
-    if (!categoryId) return onError('Select a category');
-    if (!variants.every((v) => v.sku && v.variant_label)) return onError('Every variant needs at least a SKU and a label');
+    if (!variants.every((v) => v.sku)) return onError('Every variant needs a unique SKU and retail price');
     setSubmitting(true);
     try {
       const res = await client.post('/products/full', {
-        category_id: Number(categoryId), brand_id: brandId ? Number(brandId) : null, name, description,
+        category_id: categoryId ? Number(categoryId) : null, brand_id: brandId ? Number(brandId) : null, name, description,
         low_stock_threshold: Number(lowThreshold) || 5, tag_ids: selectedTagIds,
         variants: variants.map((v) => ({
           sku: v.sku, barcode: v.barcode || null, variant_label: v.variant_label, image_url: v.image_url || null,
@@ -853,9 +865,9 @@ function AddProductForm({ categories, brands, onCreated, onError, onCatalogChang
   return (
     <form onSubmit={submit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <input required placeholder="Product name" value={name} onChange={(e) => setName(e.target.value)} className={ic} />
+        <input placeholder="Product name (defaults to SKU)" value={name} onChange={(e) => setName(e.target.value)} className={ic} />
         <input placeholder="Low-stock threshold (default 5)" type="number" value={lowThreshold} onChange={(e) => setLowThreshold(e.target.value)} className={ic} />
-        <select required value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={ic}>
+        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={ic}>
           <option value="">Category...</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
@@ -964,6 +976,7 @@ function AdjustDrawer({ variant, onClose, onDone, onError }) {
 
   return (
     <Drawer onClose={onClose} title="Adjust stock">
+      <p className="mb-3 text-sm">Adjust the saleable pool only, including reserved units and excluding quarantine. Use quarantine disposition controls for damaged goods.</p>
       <p className="mb-1 text-sm font-medium text-slate-900 dark:text-white">{variant.name}</p>
       <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">{variant.variant_label} · <span className="font-mono">{variant.sku}</span> · current <span className="font-mono font-medium">{variant.current_stock}</span></p>
       {evidence && <p className="mb-3 text-sm">Documented batch stock: {evidence.documented_stock}. Undocumented stock: {evidence.undocumented_stock}.</p>}

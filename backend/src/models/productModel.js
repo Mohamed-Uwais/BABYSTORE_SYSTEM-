@@ -84,13 +84,15 @@ async function createProduct({ category_id, brand_id, name, slug, description, l
 // Create a product together with its variants in one transaction.
 // variants: [{ sku, barcode, variant_label, cost_price, wholesale_price, retail_price, mrp,
 //              discount_type, discount_value, current_stock, low_stock_threshold, image_url }]
-async function createProductWithVariants({ category_id, brand_id, name, slug, description, low_stock_threshold, variants, created_by }) {
+async function createProductWithVariants({ category_id, brand_id, name, slug, description, low_stock_threshold, variants, created_by },externalConnection=null) {
   if (!variants || !variants.length) throw new Error('Product must have at least one variant');
   variants.forEach(validateVariant);
+  name=typeof name==='string'&&name.trim()?name.trim():variants[0].sku.trim();
+  category_id=category_id||null;
 
-  const connection = await db.getConnection();
+  const connection = externalConnection||await db.getConnection();
   try {
-    await connection.beginTransaction();
+    if(!externalConnection)await connection.beginTransaction();
 
     const [result] = await connection.query(`
       INSERT INTO products (category_id, brand_id, name, slug, description, low_stock_threshold)
@@ -131,13 +133,13 @@ async function createProductWithVariants({ category_id, brand_id, name, slug, de
       }
     }
 
-    await connection.commit();
+    if(!externalConnection)await connection.commit();
     return productId;
   } catch (error) {
-    await connection.rollback();
+    if(!externalConnection)await connection.rollback();
     throw error;
   } finally {
-    connection.release();
+    if(!externalConnection)connection.release();
   }
 }
 
@@ -172,14 +174,17 @@ async function updateVariant(variantId, {
 async function getLowStockVariants() {
   const [rows] = await db.query(`
     SELECT
-      pv.id AS variant_id, pv.sku, pv.variant_label, pv.current_stock,
+      pv.id AS variant_id, pv.sku, pv.variant_label, pv.current_stock AS saleable_pool_stock,
+      GREATEST(0,pv.current_stock-COALESCE(holds.reserved,0)-COALESCE(expired.quantity,0)) AS current_stock,
       COALESCE(pv.low_stock_threshold, p.low_stock_threshold) AS effective_threshold,
-      COALESCE(pv.reorder_suggestion_qty, GREATEST(COALESCE(pv.low_stock_threshold, p.low_stock_threshold) * 2 - pv.current_stock, 0)) AS suggested_reorder_qty,
+      COALESCE(pv.reorder_suggestion_qty, GREATEST(COALESCE(pv.low_stock_threshold, p.low_stock_threshold) * 2 - (GREATEST(0,pv.current_stock-COALESCE(holds.reserved,0)-COALESCE(expired.quantity,0))), 0)) AS suggested_reorder_qty,
       p.name AS product_name
     FROM product_variants pv
     JOIN products p ON p.id = pv.product_id
+    LEFT JOIN (SELECT variant_id,SUM(quantity) reserved FROM website_stock_reservations WHERE state='active' GROUP BY variant_id) holds ON holds.variant_id=pv.id
+    LEFT JOIN (SELECT variant_id,SUM(quantity_remaining) quantity FROM stock_batches WHERE expires_on<DATE(UTC_TIMESTAMP()+INTERVAL 330 MINUTE) GROUP BY variant_id) expired ON expired.variant_id=pv.id
     WHERE pv.is_active = TRUE AND p.is_active = TRUE
-      AND pv.current_stock <= COALESCE(pv.low_stock_threshold, p.low_stock_threshold)
+      AND GREATEST(0,pv.current_stock-COALESCE(holds.reserved,0)-COALESCE(expired.quantity,0)) <= COALESCE(pv.low_stock_threshold, p.low_stock_threshold)
     ORDER BY pv.current_stock ASC
   `);
   return rows;
@@ -217,45 +222,8 @@ async function variantHasPurchaseHistory(variantId) {
   return rows.length > 0;
 }
 
-async function deleteProduct(id) {
-  const hasSales = await hasOrderHistory(id);
-  const hasPO = await hasPurchaseHistory(id);
-  if (hasSales || hasPO) {
-    await db.query(`UPDATE products SET is_active = FALSE WHERE id = ?`, [id]);
-    await db.query(`UPDATE product_variants SET is_active = FALSE WHERE product_id = ?`, [id]);
-    return 'deactivated';
-  }
-  const connection = await db.getConnection();
-  try {
-    await connection.beginTransaction();
-    await connection.query(`DELETE FROM product_images WHERE product_id = ?`, [id]);
-    await connection.query(`DELETE FROM variant_price_tiers WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = ?)`, [id]);
-    await connection.query(`DELETE FROM stock_movements WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = ?)`, [id]);
-    await connection.query(`DELETE FROM product_tags WHERE product_id = ?`, [id]);
-    await connection.query(`DELETE FROM product_variants WHERE product_id = ?`, [id]);
-    await connection.query(`DELETE FROM products WHERE id = ?`, [id]);
-    await connection.commit();
-    return 'deleted';
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
-}
-
-async function deleteVariant(variantId) {
-  const hasSales = await variantHasOrderHistory(variantId);
-  const hasPO = await variantHasPurchaseHistory(variantId);
-  if (hasSales || hasPO) {
-    await db.query(`UPDATE product_variants SET is_active = FALSE WHERE id = ?`, [variantId]);
-    return 'deactivated';
-  }
-  await db.query(`DELETE FROM variant_price_tiers WHERE variant_id = ?`, [variantId]);
-  await db.query(`DELETE FROM stock_movements WHERE variant_id = ?`, [variantId]);
-  await db.query(`DELETE FROM product_variants WHERE id = ?`, [variantId]);
-  return 'deleted';
-}
+async function deleteProduct(id,staff=0,key){await require('./archiveControls').change({product_id:Number(id),action:'archive',reason:'Owner archived product from Inventory'},staff,key||require('crypto').randomUUID());return 'deactivated';}
+async function deleteVariant(id,staff=0,key){await require('./archiveControls').change({variant_id:Number(id),action:'archive',reason:'Owner archived variant from Inventory'},staff,key||require('crypto').randomUUID());return 'deactivated';}
 
 async function getPriceTiers(variantId) {
   const [rows] = await db.query(

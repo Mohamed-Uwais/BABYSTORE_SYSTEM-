@@ -20,7 +20,7 @@ function summarize(events,{from,to}={}){
    const row={...d,...Object.fromEntries(fields.map(f=>[f,d[f]/100]))};
    row.merchandise_settled=(d.merchandise_received+d.noncash_settled)/100;
    row.gross_profit=d.unknown_cost_entries||d.reconciliation_entries?null:(d.merchandise_received+d.noncash_settled-d.fifo_cost)/100;
-   row.net_after_recorded_expenses=d.unknown_cost_entries||d.reconciliation_entries?null:(d.merchandise_received+d.noncash_settled-d.fifo_cost-d.courier_fees-d.other_deductions-d.expenses)/100;
+   row.net_after_recorded_expenses=d.unknown_cost_entries||d.reconciliation_entries?null:(d.merchandise_received+d.noncash_settled+d.delivery_received+d.noncash_delivery-d.fifo_cost-d.courier_fees-d.other_deductions-d.expenses)/100;
    if(d.unknown_cost_entries)row.fifo_cost=null;
    return row;
  }),methods:[...methods.values()].map(m=>({...m,amount:m.amount/100})),details,undated};

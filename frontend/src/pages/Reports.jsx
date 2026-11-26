@@ -31,7 +31,7 @@ const TABS = [
   { key: 'data_health', label: 'Data Health' },
 ];
 
-function today() { return new Date().toISOString().slice(0, 10); }
+function today() { return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()); }
 function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); }
 
 function StatCard({ label, value, sub, color = 'brand' }) {
@@ -423,6 +423,7 @@ function CreditReport() {
   const [repayMethod, setRepayMethod] = useState('cash');
   const [repayNote, setRepayNote] = useState('');
   const [repaySaving, setRepaySaving] = useState(false);
+  const [repayBills,setRepayBills]=useState([]),[repayBill,setRepayBill]=useState(''),[repayAccount,setRepayAccount]=useState(''),[repayDate,setRepayDate]=useState(today());
 
   useEffect(() => { load(); }, []);
   async function load() {
@@ -434,7 +435,9 @@ function CreditReport() {
     finally { setLoading(false); }
   }
 
-  function openRepay(c) {
+  async function openRepay(c) {
+    setRepayBill('');setRepayAccount('');setRepayDate(today());setRepayBills([]);
+    try{setRepayBills((await client.get('/operations/credit-bills',{params:{customer_id:c.id}})).data.data.filter(d=>d.remaining>0))}catch{addToast('Original bill credit history could not be loaded','error')}
     setRepayCustomer(c);
     setRepayAmount('');
     setRepayMethod('cash');
@@ -448,7 +451,7 @@ function CreditReport() {
     setRepaySaving(true);
     const methodLabel = { cash: 'Cash', card: 'Card', bank_transfer: 'Bank Transfer' }[repayMethod] || repayMethod;
     try {
-      await client.post(`/customers/${repayCustomer.id}/repayment`, { amount: amt, notes: [methodLabel, repayNote].filter(Boolean).join(' — ') });
+      await client.post(`/customers/${repayCustomer.id}/repayment`, { amount: amt, notes: [methodLabel, repayNote].filter(Boolean).join(' — '),order_id:Number(repayBill),method:repayMethod,account:repayAccount,business_receipt_date:repayDate });
       const remaining = Math.max(0, Number(repayCustomer.credit_balance) - amt);
       addToast(`Payment of ${money(amt)} recorded. Remaining: ${money(remaining)}`, 'success');
       setRepayCustomer(null);
@@ -518,14 +521,15 @@ function CreditReport() {
           </div>
           <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">Outstanding: <span className="font-mono font-semibold text-red-600 dark:text-red-400">{money(Math.abs(repayCustomer.credit_balance))}</span></p>
           <form onSubmit={submitRepay} className="space-y-3">
+            <label>Original outstanding bill<select required value={repayBill} onChange={e=>setRepayBill(e.target.value)}><option value="">Choose original bill</option>{repayBills.map(b=><option key={b.order_id} value={b.order_id}>{b.order_number} · remaining {money(b.remaining)}</option>)}</select></label><label>Actual receiving account<input required maxLength={100} value={repayAccount} onChange={e=>setRepayAccount(e.target.value)}/></label><label>Business receipt date<input required type="date" value={repayDate} onChange={e=>setRepayDate(e.target.value)}/></label><p>Only the selected bill is collected; unresolved historical allocation is not guessed.</p>
             <div>
               <input value={repayAmount} onChange={e => setRepayAmount(e.target.value)} type="number" step="0.01" min="0.01"
                 max={Math.abs(repayCustomer.credit_balance)} placeholder="Amount (Rs.)" autoFocus
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <button type="button" onClick={() => setRepayAmount(Math.abs(Number(repayCustomer.credit_balance)).toFixed(2))}
+                <button type="button" disabled={!repayBill} onClick={() => setRepayAmount(Number(repayBills.find(b=>String(b.order_id)===String(repayBill))?.remaining||0).toFixed(2))}
                   className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-400">Pay Full</button>
-                {[5000, 10000].filter(v => v < Math.abs(Number(repayCustomer.credit_balance))).map(v => (
+                {[5000, 10000].filter(v => v < Number(repayBills.find(b=>String(b.order_id)===String(repayBill))?.remaining||0)).map(v => (
                   <button key={v} type="button" onClick={() => setRepayAmount(v.toFixed(2))}
                     className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400">Rs. {v.toLocaleString()}</button>
                 ))}
@@ -539,7 +543,7 @@ function CreditReport() {
             </div>
             <input value={repayNote} onChange={e => setRepayNote(e.target.value)} placeholder="Reference note (optional)"
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-            <button type="submit" disabled={repaySaving || !repayAmount}
+            <button type="submit" disabled={repaySaving || !repayAmount || !repayBill || !repayAccount || !repayDate}
               className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
               {repaySaving ? 'Recording...' : 'Record Payment'}
             </button>
@@ -694,8 +698,8 @@ function SettlementReport() {
   return (
     <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="space-y-4">
       <section className="rounded-xl border p-4">
-        <button onClick={async()=>{try{const r=await client.get('/settlements/collections');setCollections(r.data.data)}catch(e){toast.error(e.response?.data?.message||'Owner access required')}}}>Load courier and credit collected-sales report</button>
-        <p className="mt-2 text-xs text-slate-500">Credit and courier merchandise collections only. Unknown cost includes receipts without an original recorded collection-cost allocation; historical profit is not inferred. This allocation subreport excludes counter receipts, refunds and operating expenses; use the Collections tab for unified business receipts and cash reconciliation.</p>
+        <button onClick={async()=>{try{const r=await client.get('/settlements/collections');setCollections(r.data.data)}catch(e){toast.error(e.response?.data?.message||'Owner access required')}}}>Load reconciled collected-sales report</button>
+        <p className="mt-2 text-xs text-slate-500">Uses the shared counter, credit, courier and return allocations. Unknown historical costs remain unresolved. Courier-held customer money is not a business receipt; see Collections for fees, delivery and actual cash reconciliation.</p>
         <p>Reconciled merchandise receipts by business receipt date. Unknown FIFO costs require review.</p>
         {collections && <table className="w-full text-left"><thead><tr><th>Date</th><th>Collected sales</th><th>FIFO cost</th><th>Gross profit</th></tr></thead>
           <tbody>{collections.days.map(d=><tr key={d.date}><td>{d.date}</td><td>{money(d.merchandise_received)}</td><td>{d.fifo_cost==null?'Unknown':money(d.fifo_cost)}</td><td>{d.gross_profit==null?'Unknown':money(d.gross_profit)}</td></tr>)}</tbody></table>}
@@ -773,7 +777,7 @@ function SettlementReport() {
             <form onSubmit={submitSettlement} className="flex flex-wrap items-end gap-3">
               <div className="flex-1 min-w-[150px]">
                 <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Remittance received</label>
-                <input type="number" step="0.01" min="0.01" value={settleAmount} onChange={e => setSettleAmount(e.target.value)}
+                <input type="number" step="0.01" min="0" value={settleAmount} onChange={e => setSettleAmount(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm outline-none focus:border-brand-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
               </div>
               <div className="flex-1 min-w-[150px]">
@@ -786,7 +790,7 @@ function SettlementReport() {
               <label>Receiving method <select value={method} onChange={e=>setMethod(e.target.value)}><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="card">Card</option></select></label>
               <label>Receiving account <input required maxLength={100} value={account} onChange={e=>setAccount(e.target.value)}/></label>
               <button type="button" disabled={settling} onClick={e=>submitSettlement(e,true)}>Preview allocations</button>
-              {preview && <div><p>Allocated {money(preview.allocated)} · Unapplied {money(preview.unapplied)}</p>{preview.lines.map(l=><p key={l.delivery_id}>{orders.find(o=>o.delivery_id===l.delivery_id)?.order_number} · {l.status} · Remaining {money(l.remaining)}</p>)}</div>}
+              {preview && <div><p>Allocated {money(preview.allocated)} · Unapplied {money(preview.unapplied)}</p>{preview.lines.map(l=><p key={l.delivery_id}>{orders.find(o=>o.delivery_id===l.delivery_id)?.order_number} · {l.status} · Remaining {money(l.remaining)} · Backs existing return credit {money(l.return_credit_backed||0)} · Remaining goods/delivery allocation {money(l.remaining_goods_allocation||0)}</p>)}</div>}
               <button type="submit" disabled={settling || !settleAmount || !selectedIds.size}
                 className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
                 {settling ? 'Recording...' : `Record Settlement${selectedIds.size > 0 ? ` (${selectedIds.size} orders)` : ''}`}
@@ -805,10 +809,10 @@ function SettlementReport() {
       {activeCourier && history.length>0 && <section className="space-y-2 rounded-xl border p-4"><h3>Remittance history</h3>
         {history.map(r=><details key={r.id}><summary>{new Date(r.received_at).toLocaleDateString('en-LK')} · {money(r.amount)} · {r.receiving_account}</summary>
         <p>{r.business_receipt_date?.slice(0,10)||'Receipt date requires review'} · {r.method} · {r.staff} · {r.notes} · Unapplied {money(r.unapplied)}</p>
-        {r.reversed_at?<p>Reversed · {r.reversal_reason}</p>:<button onClick={async()=>{
+        {r.reversed_at?<p>Reversed · business date {r.reversal_business_date||'Legacy audit date only'} · {r.reversal_reason}</p>:<button onClick={async()=>{
           const reason=window.prompt('Reason for reversing this remittance');
           if(!reason?.trim())return;
-          try{await client.post(`/settlements/${activeCourier.toLowerCase()}/${r.id}/reverse`,{reason});await loadOrders(activeCourier);await loadSummaries()}
+          const business_date=window.prompt('Actual reversal business date YYYY-MM-DD',new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()));if(!business_date)return;try{await client.post(`/settlements/${activeCourier.toLowerCase()}/${r.id}/reverse`,{reason,business_date});await loadOrders(activeCourier);await loadSummaries()}
           catch(error){toast.error(error.response?.data?.message||'Reversal failed')}
         }}>Reverse remittance (owner)</button>}{r.deliveries.map(d=><p key={d.order_number}>{d.order_number} · {d.tracking_number} · {money(d.applied)} · Delivery retained {money(d.retained_delivery)} · Fee {money(d.courier_fee)} · Deduction {money(d.other_deduction)} · {d.deduction_reason}</p>)}</details>)}</section>}
       {activeCourier && orders.length === 0 && (

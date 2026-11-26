@@ -1,3 +1,4 @@
+import {OperationsSettings} from '../components/ReleaseControls';
 import DeliveryRates from '../components/DeliveryRates';
 import LabelSettings from '../components/LabelSettings';
 import { previewReceipt } from '../components/receiptPrint';
@@ -99,6 +100,7 @@ export default function Settings() {
     <PageWrapper className="flex h-full flex-col bg-slate-50 dark:bg-slate-950">
       <div className="flex-1 overflow-y-auto p-4 md:p-6">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-lg">
+          <OperationsSettings/>
           <h1 className="mb-1 text-lg font-semibold text-slate-900 dark:text-white">Store settings</h1>
           <p className="mb-6 text-sm text-slate-500 dark:text-slate-400">
             These details appear on printed and digital receipts.
@@ -487,9 +489,9 @@ function DataManagement() {
     if (!importPreview) return;
     setImporting(true);
     try {
-      const r = await client.post('/insights/import/products', { products: importPreview.rows });
-      setImportResult(r.data);
-      toast.success(`Imported ${r.data.imported} products`);
+      const r = await client.post('/insights/import/products', { products: importPreview.rows,reason:'Owner confirmed opening-product CSV preview' });
+      setImportResult(r.data.data);
+      toast.success(`Imported ${r.data.data.imported} products`);
     } catch (err) { toast.error(err.response?.data?.message || 'Import failed'); }
     finally { setImporting(false); }
   }

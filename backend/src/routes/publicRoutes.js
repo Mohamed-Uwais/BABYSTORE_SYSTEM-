@@ -5,7 +5,9 @@ const promoCtrl = require('../controllers/promotionController');
 const contentCtrl = require('../controllers/contentController');
 const { upload } = require('../middleware/uploadMiddleware');
 
-router.use(['/track','/repeat-order'],require('../middleware/trackingLimiter')());
+router.use(['/track','/repeat-order','/track-live','/unsubscribe'],require('../middleware/trackingLimiter')());
+router.get('/unsubscribe',async(req,res)=>{try{require('jsonwebtoken').verify(req.query.token,process.env.JWT_SECRET,{audience:'message-unsubscribe'});res.type('html').send('<!doctype html><meta name="robots" content="noindex"><title>Unsubscribe</title><form method="post"><p>Confirm you want to stop automated WhatsApp messages.</p><button>Unsubscribe</button></form>')}catch{res.status(400).send('Invalid or expired unsubscribe link')}});
+router.post('/unsubscribe',async(req,res)=>{try{res.json({data:await require('../models/reminders').unsubscribe(req.query.token)})}catch{res.status(400).json({message:'Invalid or expired unsubscribe link'})}});
 router.get('/featured',async(req,res,next)=>{try{res.json({data:await require('../models/publicModel').getFeatured(await require('../services/publicContent')(req.query.preview))})}catch(e){next(e)}});
 router.post('/repeat-order',pc.repeatOrder);
 router.get('/products', pc.getProducts);
@@ -78,7 +80,7 @@ router.get('/track-live/:order_number', async (req, res) => {
     if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
 
     const [[delivery]] = await db.query(
-      `SELECT od.tracking_number, od.delivery_status, c.code AS courier_code, c.tracking_url_template
+      `SELECT od.tracking_number, od.delivery_status, c.code AS courier_code, c.name AS courier_name, c.tracking_url_template
        FROM order_deliveries od LEFT JOIN couriers c ON c.id = od.courier_id WHERE od.order_id = ?`, [order.id]
     );
     if (!delivery || !delivery.tracking_number) {
@@ -86,21 +88,15 @@ router.get('/track-live/:order_number', async (req, res) => {
     }
 
     if (delivery.courier_code === 'koombiyo') {
-      const koombiyo = require('../services/koombiyoService');
-      try {
-        const result = await koombiyo.trackOrder(delivery.tracking_number);
-        return res.json({ success: true, data: { ...result, courier: 'Koombiyo', tracking_number: delivery.tracking_number } });
-      } catch {
-        return res.json({ success: true, data: { status: delivery.delivery_status || 'unknown', courier: 'Koombiyo', tracking_number: delivery.tracking_number } });
-      }
+      return res.json({success:true,data:{...require('../services/publicTracking')(null,delivery.delivery_status,delivery.tracking_number),unavailable:true,message:'Live provider status is unavailable; store fulfilment remains authoritative.'}});
     }
 
-    const fardar = require('../couriers/fardar');
+    let trackingUrl=null;try{const u=new URL((delivery.tracking_url_template||'').replace('{tracking}',encodeURIComponent(delivery.tracking_number)));if(u.protocol==='https:')trackingUrl=u.href;}catch{}
     return res.json({ success: true, data: {
       status: delivery.delivery_status || 'unknown',
-      courier: 'Fardar Express',
+      courier: delivery.courier_name||'Assigned courier',
       tracking_number: delivery.tracking_number,
-      tracking_url: fardar.getTrackingUrl(delivery.tracking_number, delivery.tracking_url_template),
+      tracking_url: trackingUrl,
     }});
   } catch (err) {
     res.status(500).json({ success: false, message: 'Tracking unavailable' });

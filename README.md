@@ -1,6 +1,6 @@
 # LITTORA POS
 
-A full-featured Point of Sale system built for baby product retail stores. Designed as a production-ready application with modern UI, dark mode support, and comprehensive business management features.
+A Point of Sale system and connected storefront for baby product retail. Current acceptance evidence, unresolved history, hardware/provider limits and the reviewed upgrade procedure are recorded in [REQUIREMENT-CHECKLIST.md](REQUIREMENT-CHECKLIST.md). A passing build does not establish production readiness.
 
 ![Node.js](https://img.shields.io/badge/Node.js-18+-339933?logo=node.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
@@ -12,9 +12,9 @@ A full-featured Point of Sale system built for baby product retail stores. Desig
 ## Features
 
 ### Point of Sale
-- **Fast billing** with product search, barcode scanning, and quick-add tiles
+- **Fast billing** with product/variant search, barcode input and an expanded bill workspace
 - **Split payments** — cash, card, bank transfer, or store credit
-- **Thermal receipt printing** (80mm) with store branding
+- **Receipt templates** for 58mm, 80mm and A4; physical printer/drawer verification pending
 - **Barcode scanner** integration via device camera (html5-qrcode)
 
 ### Inventory Management
@@ -99,64 +99,61 @@ LITTORA-pos/
 - **Node.js** 18+
 - **MySQL** 8.0+
 
-### Installation
+### Existing local review
 
-```bash
-# Clone the repository
-git clone https://github.com/your-username/LITTORA-pos.git
-cd LITTORA-pos
+Work in `C:\Users\User\BABYSTORE-POS`; do not create another project/worktree.
+Use the existing ignored isolated MySQL configuration and private login in
+`.print-test/client.cnf` and `.print-test/review-login.json`. Never share their values.
 
-# Install backend dependencies
-cd backend
-npm install
-
-# Install frontend dependencies
-cd ../frontend
-npm install
+```powershell
+Set-Location C:\Users\User\BABYSTORE-POS
+& .\scripts\restart-print-review.ps1
+# In a separate terminal, only if the website is stopped:
+$env:LITTORA_REVIEW="1"
+npm --prefix website run dev -- --host 127.0.0.1 --port 15223 --strictPort
 ```
 
-### Database Setup
+POS/API: http://127.0.0.1:15222. Website: http://127.0.0.1:15223.
+The review launcher guards its isolated database and blocks external sockets.
+`backend/.env.example` documents supported configuration without credentials;
+never replace an existing production environment with this example.
 
-```bash
-# Create the database and import schema
-mysql -u root -p < database/schema.sql
+### Dependencies and verification
 
-# (Optional) Seed demo data for testing
-mysql -u root -p LITTORA_db < database/seed_demo_data.sql
-```
+Use `npm ci` separately in `backend`, `frontend` and `website` for the locked
+versions. Builds: `npm --prefix frontend run build` and
+`npm --prefix website run build`. Unit tests: `npm --prefix backend test`.
+The guarded `scripts/test-release-*.cjs`, `test-shopping-journey.cjs`,
+`test-inventory-purchasing.cjs`, `test-delivery-status.cjs` and
+`test-collections-cash.cjs` require the existing isolated authenticated review API.
+They create named synthetic records; never run them on a VPS or normal/live API.
+Set $env:LITTORA_REVIEW_TESTS="1" explicitly before HTTP integration scripts.
+The shared guard independently checks MySQL UUID/schema/port/data directory,
+authenticates the actual API database identity, rechecks before requests and rejects
+redirects. Marked test requests are rejected by normal/production API mode.
+The private attestation key stays in ignored .print-test/review-api.key.
 
-### Configuration
+Legacy seed/reset/fixture SQL is scratch-only, with a target/identity gate before
+its payload. The allowlist is in scripts/local-fixture-safety.cjs. Only the explicit
+scripts/run-local-fixture.cjs tool with LITTORA_ALLOW_LOCAL_FIXTURES=ISOLATED-LOCAL-ONLY
+and an existing littora_fixture_<id> database on the isolated server is allowed.
+It refuses the accepted review DB and live targets. Never use mysql --force or
+run legacy sync/seed/reset scripts during deployment. Review startup no longer
+imports fixtures. Legacy schema definitions and SQL payloads remain preserved.
 
-Create `backend/.env` or update `backend/src/server.js` with your database credentials:
+start-dev.ps1 reads private backend environment configuration; it contains no DB
+credential. Treat the removed committed credential as exposed: the owner must
+rotate it wherever still used, including production if reused. Git history was
+not rewritten and production credentials were not inspected or rotated.
 
-```env
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=your_password
-DB_NAME=LITTORA_db
-JWT_SECRET=your_jwt_secret
-```
+### Existing database upgrade
 
-### Running
-
-```bash
-# Terminal 1 — Start the backend
-cd backend
-node src/server.js
-# → API running on http://localhost:5001
-
-# Terminal 2 — Start the frontend
-cd frontend
-npm run dev
-# → App running on http://localhost:5173
-```
-
-### Default Login
-
-| Role | Username | Password |
-|------|----------|----------|
-| Owner | `owner` | `` |
-| Cashier | `cashier1` | `` |
+Do not import `schema.sql`, seed demo data or blindly run `backend/src/migrate.js`
+over an existing database without migration history. Follow the reviewed
+procedure and release gates in `REQUIREMENT-CHECKLIST.md` and
+`database/reviewed-upgrade/`. Schema reconstruction is not a production-data
+backup/restore rehearsal. Original historical costs, payments and opening balances
+require evidence. Production actions, Git publication and deployment are manual.
 
 ## Three-System Vision
 

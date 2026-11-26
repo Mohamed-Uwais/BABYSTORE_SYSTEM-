@@ -93,6 +93,8 @@ async function logMessage(phone, message) {
 }
 
 async function sendNotification(phone, message, settingKey) {
+  const mode=(await require('../models/releaseSettings').read()).content.messaging_mode;
+  if(mode!=='live')return {status:mode==='mock'?'mocked':'unavailable',sent:false};
   if (!phone || !whatsapp.isConfigured()) return;
   try {
     const settings = await getNotifSettings();

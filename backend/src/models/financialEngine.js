@@ -1,18 +1,18 @@
 const db = require('../config/db');
 
 // Canonical status sets — every financial query MUST use these
-const SETTLED = "('completed','delivered')";
+const SETTLED = "('completed','delivered','confirmed','partially_refunded','refunded')";
 const IN_TRANSIT = "('shipped','packed')";
 const EXCLUDED = "('cancelled','refunded','partially_refunded')";
 
 // Item-level revenue: qty * unit_price - discount_amount (never delivery_fee)
-const ITEM_REVENUE = `COALESCE(SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0)), 0)`;
+const ITEM_REVENUE = `(MAX(o.grand_total-COALESCE(o.delivery_fee,0))-SUM(COALESCE((SELECT SUM(r.refund_amount) FROM order_returns r WHERE r.order_item_id=oi.id),0)))`;
 
-// COGS from cost_price_snapshot ONLY — never fall back to current variant cost_price
-const ITEM_COGS = `COALESCE(SUM(COALESCE(oi.fifo_cost_total, oi.quantity * COALESCE(oi.cost_price_snapshot, 0))), 0)`;
+// COGS uses saved FIFO totals; current variant purchase prices are never substituted.
+const ITEM_COGS = `IF(COUNT(*)=COUNT(oi.fifo_cost_total),SUM(oi.fifo_cost_total-COALESCE((SELECT SUM(r.fifo_cost_total) FROM order_returns r WHERE r.order_item_id=oi.id AND r.restock=1),0)),NULL)`;
 
 // Returned revenue (from order_returns)
-const RETURNED_REVENUE = `COALESCE((SELECT SUM(r.quantity * oi2.unit_price)
+const RETURNED_REVENUE = `COALESCE((SELECT SUM(r.refund_amount)
   FROM order_returns r JOIN order_items oi2 ON oi2.id = r.order_item_id
   WHERE r.order_id = o.id), 0)`;
 
@@ -23,10 +23,7 @@ const RETURNED_COGS = `COALESCE((SELECT SUM(COALESCE(r.fifo_cost_total, r.quanti
   WHERE r.order_id = o.id AND r.restock = 1), 0)`;
 
 // Net revenue subquery (for inline use in aggregate queries like dashboard)
-const NET_REVENUE_SUBQUERY = `(
-  SELECT COALESCE(SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0)), 0)
-  FROM order_items oi WHERE oi.order_id = o.id
-)`;
+const NET_REVENUE_SUBQUERY = `(o.grand_total-COALESCE(o.delivery_fee,0)-COALESCE((SELECT SUM(r.refund_amount) FROM order_returns r WHERE r.order_id=o.id),0))`;
 
 // Customer "total spent" — item-level revenue, settled statuses only, never delivery_fee
 async function customerTotalSpent(customerIdOrCondition, params = []) {
@@ -40,8 +37,7 @@ async function customerTotalSpent(customerIdOrCondition, params = []) {
     SELECT COALESCE(SUM(sub.revenue), 0) AS total_spent
     FROM (
       SELECT o.id,
-        (SELECT COALESCE(SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0)), 0)
-         FROM order_items oi WHERE oi.order_id = o.id) AS revenue
+        ${NET_REVENUE_SUBQUERY} AS revenue
       FROM orders o
       WHERE ${where}
     ) sub
@@ -58,8 +54,7 @@ async function staffSalesQuery(dateCondition, params) {
     FROM users u
     LEFT JOIN (
       SELECT o.id, o.cashier_id,
-        (SELECT COALESCE(SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0)), 0)
-         FROM order_items oi WHERE oi.order_id = o.id) AS revenue
+        ${NET_REVENUE_SUBQUERY} AS revenue
       FROM orders o
       WHERE ${dateCondition} AND o.status IN ${SETTLED}
     ) sub ON sub.cashier_id = u.id

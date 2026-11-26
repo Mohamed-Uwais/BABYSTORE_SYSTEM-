@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-// Schema sync script — run on VPS:
-//   cd /var/www/babystore/backend && node sync_schema.js
+// Legacy schema sync: isolated disposable scratch targets only.
+// Live databases use the reviewed upgrade/baseline procedure.
 // Compares local schema (from sync_data.json) with VPS, runs CREATE/ALTER only.
 // DOES NOT touch any data.
 
-require('dotenv').config();
+// Legacy sync is scratch-only; live databases use the reviewed upgrade/baseline.
+require('dotenv').config({quiet:true});
+const fixtureSafety=require('../scripts/local-fixture-safety.cjs');
+const isolatedConfig=fixtureSafety.configuration(process.env);
 const mysql = require('mysql2/promise');
 const fs = require('fs');
 const path = require('path');
@@ -15,13 +18,14 @@ const LOCAL_COLUMNS = DATA.schema;
 
 (async () => {
   const db = await mysql.createPool({
-    host: process.env.DB_HOST || 'localhost',
+    ...isolatedConfig,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME || 'babystore_db',
+    database: isolatedConfig.database,
   });
 
-  console.log('Connected to MySQL');
+  await fixtureSafety.verify(db,isolatedConfig);
+  console.log('Connected to explicitly isolated scratch schema');
   const summary = [];
 
   const [vpsTables] = await db.query('SHOW TABLES');
@@ -91,6 +95,6 @@ const LOCAL_COLUMNS = DATA.schema;
   console.log('Total changes:', summary.length);
   process.exit(0);
 })().catch(err => {
-  console.error('Fatal:', err);
+  console.error('Legacy schema sync refused or failed; inspect isolated scratch configuration.');
   process.exit(1);
 });
