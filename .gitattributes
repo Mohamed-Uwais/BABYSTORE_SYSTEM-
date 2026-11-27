@@ -1,0 +1,5 @@
+# Migration integrity hashes must use the same LF bytes on Windows and Linux.
+/.gitattributes text eol=lf
+/database/migrations/*.sql text eol=lf
+/database/reviewed-upgrade/*.sql text eol=lf
+/database/reviewed-upgrade/*.json text eol=lf

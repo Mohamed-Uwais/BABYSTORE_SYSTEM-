@@ -89,7 +89,7 @@ async function main(){
    await db.query(repair);upgrade+='-- Reviewed missing legacy/backend prerequisites. Existing quotation enum/defaults retained.\n'+repair+'\n\n';
    // Zero is deliberate: adding notification settings must not enable live messaging.
    for(const file of fs.readdirSync(migrationDir).filter(f=>f.endsWith('.sql')).sort()){
-     const bytes=fs.readFileSync(path.join(migrationDir,file));const n=Number(file.slice(0,3));
+     const bytes=fs.readFileSync(path.join(migrationDir,file));assert.ok(!bytes.includes(13),'Migration must use LF bytes: '+file);const n=Number(file.slice(0,3));
      const entry={file:'database/migrations/'+file,sha256:sha(bytes)};
      if(n>=22){await db.query(bytes.toString('utf8'));entry.rehearsal='applied successfully to snapshot reconstruction';upgrade+='-- '+file+' SHA256 '+entry.sha256+'\n'+bytes.toString('utf8')+'\n\n';}
      else entry.rehearsal='baseline review only; no historical DML executed';
@@ -124,8 +124,8 @@ async function main(){
    // Re-run is intentionally not treated as a success; a partial restart must re-inspect effects.
    try{await db.query(read(path.join(migrationDir,'022_receipt_paper.sql')));throw Error('Expected duplicate-column refusal');}catch(e){assert.equal(e.code,'ER_DUP_FIELDNAME');tests.push('Blind reapplication of 022 fails as expected; resume must inspect per-effect state');}
    const [after]=await db.query('SHOW TABLES FROM `'+original+'`');assert.equal(after.length,snapshot.length);tests.push('Source reconstruction unchanged; existing localhost review database untouched');
-   fs.writeFileSync(path.join(output,'upgrade-schema.sql'),upgrade);
-   fs.writeFileSync(path.join(output,'rehearsal.json'),JSON.stringify(results,null,2));
+   fs.writeFileSync(path.join(output,'upgrade-schema.sql'),upgrade.replace(/\r\n/g,'\n').trimEnd()+'\n');
+   fs.writeFileSync(path.join(output,'rehearsal.json'),JSON.stringify(results,null,2)+'\n');
    console.log(JSON.stringify({snapshot_tables:snapshot.length,engine:identity.version,databases:results.databases,tests,report:'database/reviewed-upgrade/rehearsal.json'},null,2));
  }finally{await db.end();}
 }

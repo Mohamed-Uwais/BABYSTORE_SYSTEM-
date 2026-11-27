@@ -11,7 +11,7 @@ ALTER TABLE store_settings
   ADD COLUMN receipt_paper ENUM('58mm','80mm','A4') NOT NULL DEFAULT '80mm';
 
 
--- 023_receipt_layout.sql SHA256 ec6f3da7c8f50f78afe1f06e626f62a241d49589097c58965a440ff467beb208
+-- 023_receipt_layout.sql SHA256 0cfc366ea33b968b1c83be5d0bba9a324e0eebec41672f47089aca8dcc28d8ec
 ALTER TABLE store_settings
   ADD COLUMN receipt_width_mm SMALLINT UNSIGNED NULL,
   ADD COLUMN receipt_margin_mm TINYINT UNSIGNED NOT NULL DEFAULT 4,
@@ -19,7 +19,7 @@ ALTER TABLE store_settings
   ADD COLUMN receipt_show_logo TINYINT(1) NOT NULL DEFAULT 1;
 
 
--- 024_print_fields_labels.sql SHA256 6281c1f9067aa3b0a876e72c576e20e2ebf70eb1eb4b96263bf8afad73482803
+-- 024_print_fields_labels.sql SHA256 963b2a19af9b0f6079d822c506e57703784a31e07b7e89250659a3e1021fa3f0
 ALTER TABLE store_settings
   ADD COLUMN label_width TINYINT UNSIGNED NOT NULL DEFAULT 60,
   ADD COLUMN label_height TINYINT UNSIGNED NOT NULL DEFAULT 40,
@@ -33,19 +33,19 @@ ALTER TABLE store_settings
   ADD COLUMN receipt_contact TINYINT UNSIGNED NOT NULL DEFAULT 1;
 
 
--- 025_payment_receipt_snapshots.sql SHA256 c22a545dbda5afb82b71703de73f38f3ab5f2fdcfabb1ad393860d1dbd5db1d8
+-- 025_payment_receipt_snapshots.sql SHA256 d05ebb016fcdb013ef7f9beac4f881bab7b28b3394b61e91514865367f8b6baa
 ALTER TABLE order_payments ADD COLUMN cash_tendered DECIMAL(10,2) NULL;
 ALTER TABLE orders ADD COLUMN receipt_coupon_code VARCHAR(100) NULL, ADD COLUMN receipt_coupon_amount DECIMAL(10,2) NULL;
 
 
--- 026_partial_receiving.sql SHA256 65d0510575df219565678e388ec5137a7458bdf6ca0da5a29411aaa8b6ec3112
+-- 026_partial_receiving.sql SHA256 01d42977de6b24a2ff952a0231bff65f67e45e7cc70590f039cb0ef82a76e01d
 ALTER TABLE stock_batches
   ADD COLUMN purchase_order_item_id INT UNSIGNED NULL,
   ADD INDEX idx_receipt_line (purchase_order_item_id),
   ADD CONSTRAINT fk_stock_batch_po_item FOREIGN KEY (purchase_order_item_id) REFERENCES purchase_order_items(id);
 
 
--- 027_fifo_and_return_evidence.sql SHA256 e9fb3a3a8be47c61ef0a593ed3d8712fee3be0889734e11aa7ec38458b6ac949
+-- 027_fifo_and_return_evidence.sql SHA256 e8a8f59f51445c1d89f26fcb7c1f26acb2b33a429caea8223d80b1c87c849988
 CREATE TABLE sale_batch_allocations (
   order_item_id INT UNSIGNED NOT NULL,
   batch_id INT UNSIGNED NOT NULL,
@@ -68,7 +68,7 @@ CREATE TABLE refund_allocation_reviews (
 ALTER TABLE order_items ADD COLUMN discount_allocation JSON NULL;
 
 
--- 028_return_transactions.sql SHA256 65ffe4632c8060b3120fe436d6a8164bbdcc06833a7cdf2436b4caeeaf2441b1
+-- 028_return_transactions.sql SHA256 e1d3a3e46f148b707062acfb3edef55db843334d750cfcf07c1155044ec4ae0b
 CREATE TABLE return_transactions (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   submission_key VARCHAR(128) NOT NULL UNIQUE,
@@ -84,7 +84,7 @@ CREATE TABLE return_transactions (
 );
 
 
--- 029_purchase_finance.sql SHA256 47c9feb746f53582b5d8a7f33004b56b5cf155cbe58fddbc8832490c16d9487e
+-- 029_purchase_finance.sql SHA256 5a9d73fb755b02ffc9e17fa26808ae130a219200b59c5a2cd1b42f868c604ce0
 CREATE TABLE purchase_receipt_charges (
  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,purchase_order_id INT UNSIGNED NOT NULL,
  description VARCHAR(160) NOT NULL,payee VARCHAR(160) NOT NULL,amount DECIMAL(12,2) NOT NULL,
@@ -106,11 +106,11 @@ CREATE TABLE purchase_invoices (
 ALTER TABLE purchase_orders ADD COLUMN finance_tracked TINYINT NOT NULL DEFAULT 0;
 
 
--- 030_purchase_order_retries.sql SHA256 e9fd2b55c21b99b674a030fdd875e4e3a72ef93ec0717299b511b5e6286c9bb1
+-- 030_purchase_order_retries.sql SHA256 42042a7c58a4c5f14bde9393f6691ba9cce4dbbc043a427dbadab9f7453569d2
 ALTER TABLE purchase_orders ADD COLUMN submission_key VARCHAR(120) NULL UNIQUE, ADD COLUMN submission_hash CHAR(64) NULL;
 
 
--- 031_purchase_invoice_and_reversals.sql SHA256 f8a716c91284e10411a2af6226cf7894ff33aa1cf89878d2510398a84109329b
+-- 031_purchase_invoice_and_reversals.sql SHA256 d46eb39929e1a6188a13239171f91fc7722a23df8ffabce775233b49f62c245e
 ALTER TABLE purchase_orders
   ADD COLUMN invoice_reference VARCHAR(100) NULL,
   ADD COLUMN invoice_date DATE NULL,
@@ -125,7 +125,7 @@ CREATE TABLE purchase_payment_reversals (
 );
 
 
--- 032_courier_remittances.sql SHA256 fb0bfe1ecf7e43c12b2593240821ebd5919176d80d36e6fdfd967380accbaf95
+-- 032_courier_remittances.sql SHA256 4be684c4236ba411362466cd5a79e997a211c52503996ba8ca5adebc67618517
 -- Some installations already have these two columns from the manual settlement upgrade.
 SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='order_deliveries' AND column_name='settled'),'SELECT 1','ALTER TABLE order_deliveries ADD settled BOOLEAN NOT NULL DEFAULT FALSE');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
@@ -150,7 +150,7 @@ SET @ddl = IF((SELECT column_type FROM information_schema.columns WHERE table_sc
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 
--- 033_remittance_reversals.sql SHA256 05a9441e63794e1c7be9520c015b3c6b94a38c4170eda03e5878858831ac2d8b
+-- 033_remittance_reversals.sql SHA256 484a16f305bd4acfeb77659b695aaeb0b61b942927b180dd6de0506e0edab12c
 CREATE TABLE courier_remittance_reversals (
  remittance_id INT UNSIGNED PRIMARY KEY,
  reason VARCHAR(500) NOT NULL,
@@ -161,7 +161,7 @@ CREATE TABLE courier_remittance_reversals (
 );
 
 
--- 034_settlement_accounting.sql SHA256 962ce0c76afa200d6b94c35bc16be93c289bb8b0e3606cf6752fb8f131f006f3
+-- 034_settlement_accounting.sql SHA256 cf0d8f6d2b8447a726fff54455960d95c73a3c3ba11572e88d643146de695e55
 ALTER TABLE courier_remittances ADD business_receipt_date DATE NULL;
 ALTER TABLE courier_remittance_lines
  ADD courier_fee DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -171,12 +171,12 @@ ALTER TABLE courier_remittance_lines
  ADD fifo_cost_total DECIMAL(14,2) NULL;
 
 
--- 035_unapplied_receipts.sql SHA256 1239eb9edd03192a680c721de459510fff02697eb50669c7e4fa721c81c20f79
+-- 035_unapplied_receipts.sql SHA256 a1d34205f911fd4034d474144538d72bdf951184ea69c05ff3c47fd87a795c66
 ALTER TABLE courier_remittances ADD source_remittance_id INT UNSIGNED NULL,
  ADD CONSTRAINT fk_remittance_source FOREIGN KEY(source_remittance_id) REFERENCES courier_remittances(id);
 
 
--- 036_credit_receipts.sql SHA256 4003c7140413b5ccb0ce1257c7cf2819ca689f46a040ca992ee2cc0e8bf36db5
+-- 036_credit_receipts.sql SHA256 53b20e279c6f0a4b00244d3cdc5bb604a55c09309c9b129a2e6896f148766e6a
 CREATE TABLE credit_receipts (
  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  customer_id INT UNSIGNED NOT NULL, order_id INT UNSIGNED NOT NULL,
@@ -190,7 +190,7 @@ CREATE TABLE credit_receipts (
 );
 
 
--- 037_credit_reversals.sql SHA256 3af7275911893d4924018c8914f5ad7335223eb733a317ead9fb86d53ca2c900
+-- 037_credit_reversals.sql SHA256 6aa43e553ef40e0f92c418919e2ef48b9cffe1f43e31a7f26f8a8b1436b8e16a
 CREATE TABLE credit_receipt_reversals (
  receipt_id INT UNSIGNED PRIMARY KEY,
  reason VARCHAR(500) NOT NULL,staff_id INT UNSIGNED NOT NULL,
@@ -199,7 +199,7 @@ CREATE TABLE credit_receipt_reversals (
 );
 
 
--- 038_admin_role.sql SHA256 2ce42c1b49141e9fa8f1b31ea514405928baf8ae74d2881229deaa4675ee0f1f
+-- 038_admin_role.sql SHA256 5940fb33a375952ca5451db2f6827d4c2ba5d84316e3bf7793eb8c3382d4f6d5
 -- Preserve existing roles while enabling the explicitly unrestricted administrator role.
 ALTER TABLE users MODIFY role ENUM('owner','cashier','admin') NOT NULL DEFAULT 'cashier';
 
@@ -250,7 +250,7 @@ DEALLOCATE PREPARE visibility_statement;
 ALTER TABLE courier_remittance_lines ADD COLUMN recognized_deduction_cost DECIMAL(16,2) NULL;
 
 
--- 044_warranty_snapshots.sql SHA256 8cf35bfab5327ce3d43ddda8c4188a0ee49e901d739ac1880aca8ec53adf2b96
+-- 044_warranty_snapshots.sql SHA256 5e4ce0ec29f4cc04bc08fc97dcec6563cede85b2043073116a28f0db4bbe069b
 ALTER TABLE product_variants ADD COLUMN warranty_terms JSON NULL;
 ALTER TABLE order_items ADD COLUMN warranty_snapshot JSON NULL,
  ADD COLUMN warranty_serials JSON NULL, ADD COLUMN warranty_start_date DATE NULL;
