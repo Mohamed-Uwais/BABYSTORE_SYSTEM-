@@ -12,7 +12,10 @@ function load(relative, mocks) {
   const nativeRequire = createRequire(filename);
   const module = { exports: {} };
   const run = vm.runInThisContext(`(function(require,module,exports){${fs.readFileSync(filename, 'utf8')}\n})`, { filename });
-  run(name => Object.hasOwn(mocks, name) ? mocks[name] : nativeRequire(name), module, module.exports);
+  // These existing stock/payment unit cases model a database without holds.
+  // Real hold enforcement is covered separately against an isolated database.
+  const noHolds={assertClear:async()=>{},decorate:async(_db,rows)=>rows};
+  run(name => Object.hasOwn(mocks, name) ? mocks[name] : name==='../services/historicalReconciliation'?noHolds:nativeRequire(name), module, module.exports);
   return module.exports;
 }
 const payload = () => ({ channel: 'pos', items: [{ variant_id: 1, quantity: 2, unit_price: 50 }], payments: [{ payment_method: 'cash', amount: 100 }] });

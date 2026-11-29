@@ -1,0 +1,90 @@
+// LOCAL ONLY: schema-only source, synthetic rows, fresh scratch DB; no API/provider configuration loaded.
+const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),crypto=require('crypto');
+const root=path.resolve(__dirname,'..'),h=require('../backend/src/services/historicalReconciliation'),review=require('./reconcile-historical-credit.cjs');
+const mysql=require('../backend/node_modules/mysql2/promise');
+const norm=v=>path.resolve(v).replace(/\\/g,'/').toLowerCase().replace(/\/$/,'');
+async function main(){
+ const sourceFile=process.argv[2];assert.ok(sourceFile,'Supply the reviewed schema-only JSON');
+ const bytes=fs.readFileSync(sourceFile),manifest=JSON.parse(fs.readFileSync(path.join(root,'database/reviewed-upgrade/rehearsal.json')));
+ assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),manifest.snapshot_sha256,'Unreviewed source schema');
+ const raw=fs.readFileSync(path.join(root,'.print-test/client.cnf')),text=raw[0]===255?raw.toString('utf16le'):raw.toString('utf8');
+ const config={host:'127.0.0.1',port:13323,user:'root',password:text.match(/^password=(.+)$/m)[1].trim(),multipleStatements:true,dateStrings:true};
+ const db=await mysql.createConnection(config);let pool,server;const evidence={tests:[]};
+ const check=(name)=>evidence.tests.push(name);
+ try{
+  // Verify the ACTUAL server before even CREATE DATABASE. Never accepts target arguments.
+  const [[identity]]=await db.query('SELECT @@port port,@@datadir dir,@@server_uuid uuid');
+  assert.equal(Number(identity.port),13323);assert.equal(norm(identity.dir),norm(path.join(root,'.print-test/api-data')));assert.ok(identity.uuid);
+  const database='littora_fixture_'+Date.now().toString(36);assert.match(database,/^littora_fixture_[a-z0-9]+$/);evidence.database=database;
+  await db.query('CREATE DATABASE `'+database+'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');await db.changeUser({database});
+  await require('./local-fixture-safety.cjs').verify(db,{database});
+  await db.query('SET FOREIGN_KEY_CHECKS=0');for(const t of JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''))){assert.match(t.table,/^[a-z_]+$/);assert.ok(t.ddl.startsWith('CREATE TABLE `'+t.table+'` ('));assert.ok(!t.ddl.includes(';'));await db.query(t.ddl.replace(/AUTO_INCREMENT=\d+\s*/g,''));}await db.query('SET FOREIGN_KEY_CHECKS=1');
+  await db.query(fs.readFileSync(path.join(root,'database/reviewed-upgrade/upgrade-schema.sql'),'utf8'));
+  check('Actual isolated server verified before mutation; schema-only source and reviewed upgrade applied to fresh scratch');
+  await db.query("INSERT INTO users(id,username,full_name,password_hash,role) VALUES(1,'synthetic-hold-owner','Synthetic hold owner','not-a-valid-login-hash','owner'),(2,'synthetic-hold-cashier','Synthetic cashier','not-a-valid-login-hash','cashier')");
+  await db.query("INSERT INTO customers(id,full_name,phone,credit_balance) VALUES(1,'Synthetic unknown account','0770000001',9999),(2,'Synthetic unaffected account','0770000002',10240),(7,'Synthetic customer','0770000007',4050),(25,'Synthetic courier account','SYNTHETIC',10750)");
+  await db.query("INSERT INTO couriers(code,name) VALUES('synthetic','Synthetic courier')");
+  for(const [id,customer,subtotal,discount,delivery,total]of [[9,1,43950,0,0,43950],[47,7,4080,30,650,4700],[64,25,3360,10,550,3900],[71,2,10240,0,0,10240]])await db.query("INSERT INTO orders(id,order_number,customer_id,status,subtotal,discount_total,delivery_fee,grand_total) VALUES(?,?,?,'completed',?,?,?,?)",[id,'SYNTHETIC-HOLD-'+id,customer,subtotal,discount,delivery,total]);
+  for(const [id,order,amount]of [[5,9,39360],[67,9,4590],[40,47,4700],[48,64,3900],[70,71,10240]])await db.query("INSERT INTO order_payments(id,order_id,payment_method,amount) VALUES(?,?,'store_credit',?)",[id,order,amount]);
+  for(const [order,customer,amount]of [[9,1,39360],[47,7,4050],[47,25,4050],[64,25,3350],[64,25,3350],[71,2,4325],[71,2,5915]])await db.query("INSERT INTO customer_ledger(customer_id,entry_type,credit_delta,reference_type,reference_id,created_by) VALUES(?,'credit_issued',?,'order',?,1)",[customer,amount,order]);
+  await db.query("INSERT INTO categories(id,name,slug) VALUES(1,'Synthetic hold category','synthetic-hold'); INSERT INTO products(id,category_id,name,slug) VALUES(1,1,'Synthetic hold product','synthetic-hold'); INSERT INTO product_variants(id,product_id,sku,variant_label,retail_price,current_stock) VALUES(1,1,'SYNTHETIC-HOLD','Synthetic variant',500,10); INSERT INTO stock_batches(variant_id,quantity_received,quantity_remaining,unit_cost) VALUES(1,10,10,150); INSERT INTO order_items(order_id,variant_id,quantity,unit_price,line_total,cost_price_snapshot,fifo_cost_total) VALUES(9,1,1,43950,43950,NULL,NULL)");
+  const [stockBefore]=await db.query('SELECT * FROM stock_batches ORDER BY id');
+  const before=await db.query('SELECT * FROM customers ORDER BY id');const ledgerBefore=await db.query('SELECT * FROM customer_ledger ORDER BY id');
+  const baseline=require('./baseline-reviewed-schema.cjs'),target={...config,database,multipleStatements:false};
+  await assert.rejects(baseline.run(target,manifest),/unresolved/);check('Uncovered migration-013 candidates fail closed');
+  const plan=await review.plan(db,1,[9,64],'Synthetic owner evidence: legacy means pay later; orders 9 and 64 amounts remain unknown');
+  await assert.rejects(review.apply(db,{...plan,target:{...plan.target,db:'babystore_db'}}),/another database/);check('Rehearsal plan cannot be replayed against another database/instance');
+  // Changed source after a reviewed plan: entire transaction must roll back.
+  await db.query('UPDATE order_payments SET amount=amount+1 WHERE id=70');await assert.rejects(review.apply(db,plan),/Source changed/);
+  assert.equal((await db.query('SELECT COUNT(*) n FROM inventory_operations'))[0][0].n,0);await db.query('UPDATE order_payments SET amount=amount-1 WHERE id=70');
+  assert.equal((await db.query("SELECT COUNT(*) n FROM order_payments WHERE payment_method='pay_later'"))[0][0].n,0);check('Changed-source refusal rolls back earlier classifications and holds atomically');
+  const result=await review.apply(db,plan);assert.equal(result.held_orders,2);assert.equal(result.classified_orders,2);
+  assert.deepEqual((await db.query('SELECT * FROM customers ORDER BY id'))[0],before[0]);assert.deepEqual((await db.query('SELECT * FROM customer_ledger ORDER BY id'))[0],ledgerBefore[0]);
+  const [paymentRows]=await db.query('SELECT id,payment_method,amount FROM order_payments ORDER BY id');assert.equal(paymentRows.filter(p=>p.payment_method==='store_credit').length,3);
+  check('Two unknown orders retained; distinct courier/customer entries and all balances/ledger facts unchanged');
+  const [auditBefore]=await db.query('SELECT * FROM inventory_operations ORDER BY id');await review.apply(db,plan);assert.deepEqual((await db.query('SELECT * FROM inventory_operations ORDER BY id'))[0],auditBefore);check('Identical retry creates no duplicate audit records or classifications');
+  pool=mysql.createPool({...target,connectionLimit:4});
+  await Promise.all([1,2].map(async()=>{const c=await pool.getConnection();try{await review.apply(c,plan)}finally{c.release()}}));assert.equal((await db.query('SELECT COUNT(*) n FROM inventory_operations'))[0][0].n,4);check('Concurrent reconciliation retries preserve exactly one audit per order');
+  for(const q of [{orderIds:[9]},{orderIds:[64]},{orderIds:[47]},{customerIds:[1]},{customerIds:[25]}])await assert.rejects(h.assertClear(db,q),/hold/);await h.assertClear(db,{orderIds:[71],customerIds:[2]});check('Held orders and shared courier/customer account dependencies blocked; unrelated order allowed');
+  const gate=await baseline.run(target,manifest,{record:true});assert.equal(gate.financial_reconciliation_complete,false);assert.equal(gate.deferred_migration_effects.payment_rows,3);assert.deepEqual(gate.deferred_migration_effects.order_ids.sort((a,b)=>a-b),[9,64]);
+  const [baselineBefore]=await db.query('SELECT * FROM migration_baseline_audit ORDER BY filename');await baseline.run(target,manifest,{record:true});assert.deepEqual((await db.query('SELECT * FROM migration_baseline_audit ORDER BY filename'))[0],baselineBefore);check('Strict 50-file/schema baseline explicitly records deferred historical DML and retries without rewriting audit');
+  await db.query('UPDATE order_payments SET amount=amount+1 WHERE id=5');await assert.rejects(baseline.run(target,manifest),/Held original evidence changed/);await db.query('UPDATE order_payments SET amount=amount-1 WHERE id=5');check('Baseline refuses modified held evidence; no hash/schema bypass');
+  const [held]=await h.holds(db);await db.query('UPDATE inventory_operations SET request_hash=? WHERE id=?',['0'.repeat(64),held.id]);await assert.rejects(h.assertClear(db,{orderIds:[9]}),/invalid/);await db.query('UPDATE inventory_operations SET request_hash=? WHERE id=?',[held.request_hash,held.id]);check('Corrupted hold evidence fails closed');
+  // Real middleware/models through HTTP, injected ONLY with the verified scratch pool.
+  process.env.NODE_ENV='test';process.env.JWT_SECRET=crypto.randomBytes(32).toString('hex');
+  const dbModule=require.resolve('../backend/src/config/db');require.cache[dbModule]={id:dbModule,filename:dbModule,loaded:true,exports:pool};
+  const express=require('../backend/node_modules/express'),app=express(),auth=require('../backend/src/middleware/authMiddleware'),guard=require('../backend/src/middleware/historicalReconciliation');app.use(express.json());
+  app.get('/identity',async(_req,res)=>{const [[r]]=await pool.query('SELECT DATABASE() db,@@datadir dir,@@server_uuid uuid');res.json(r)});
+  app.use('/api/reconciliation',auth.protect,require('../backend/src/routes/reconciliationRoutes'));
+  app.use('/api/orders',auth.protect,guard('orders'),require('../backend/src/routes/orderRoutes'));
+  app.use('/api/customers',auth.protect,guard('customers'),require('../backend/src/routes/customerRoutes'));
+  app.use('/api/reports',auth.protect,guard('reports'),require('../backend/src/routes/reportRoutes'));
+  app.use(require('../backend/src/middleware/errorHandler'));
+  server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s))});const base='http://127.0.0.1:'+server.address().port,jwt=require('../backend/node_modules/jsonwebtoken');
+  const request=async(url,method='GET',body,who=1)=>{const identityResponse=await fetch(base+'/identity',{redirect:'error'}),actual=await identityResponse.json();assert.equal(actual.db,database);assert.equal(actual.uuid,identity.uuid);assert.equal(norm(actual.dir),norm(identity.dir));return fetch(base+url,{method,redirect:'error',headers:{Authorization:'Bearer '+jwt.sign({id:who},process.env.JWT_SECRET),'Content-Type':'application/json'},body:body==null?undefined:JSON.stringify(body)});};
+  assert.equal((await request('/api/orders/9/refund','POST',{items:[]})).status,409);
+  assert.equal((await request('/api/orders/47/adjust-total','PATCH',{new_total:1})).status,409);
+  assert.equal((await request('/api/orders/checkout','POST',{customer_id:25})).status,409);
+  assert.equal((await request('/api/customers/25/repayment','POST',{amount:1})).status,409);
+  assert.equal((await request('/api/customers/25/receipts/1/reverse','POST',{})).status,409);
+  const heldCustomer=await (await request('/api/customers/1')).json();assert.equal(heldCustomer.data.credit_balance,null);assert.equal(Number(heldCustomer.data.recorded_credit_balance),9999);
+  const clarified=await (await request('/api/orders/71')).json();assert.equal(clarified.data.payments[0].recorded_payment_method,'store_credit');assert.equal(clarified.data.payments[0].payment_method,'pay_later');
+  assert.equal((await request('/api/reports/sales')).status,409);
+  const oldBill=await request('/api/orders/9');assert.equal(oldBill.status,200);assert.ok((await oldBill.json()).data.financial_reconciliation);
+  assert.equal((await request('/api/reconciliation/status','GET',null,2)).status,200);assert.equal((await request('/api/reconciliation','GET',null,2)).status,403);assert.equal((await request('/api/reconciliation')).status,200);
+  check('Authenticated HTTP: held refunds/total edits/new account billing/repayments/reversals blocked; original bill readable; original labels retained; unknown customer balance is NULL; aggregate report unavailable; cashier cannot read owner evidence');
+  const report=await require('../backend/src/models/collectionModel').report({},pool);assert.equal(report.financial_reconciliation.complete,false);assert.equal(report.financial_reconciliation.active_holds,2);assert.ok(report.undated.some(r=>r.key.startsWith('historical-hold:')));check('Real collection report marks incomplete coverage and retained undated hold facts');
+  const debts=await require('../backend/src/models/reminders').debts(pool);assert.equal(debts.find(r=>r.order_id===47).remaining,null);assert.ok(debts.find(r=>r.order_id===71).remaining>0);
+  const cashDay=await (await request('/api/reports/cash-day?date=2026-11-29')).json();assert.equal(cashDay.data.financial_reconciliation.complete,false);assert.equal(cashDay.data.profit,null);check('Dependent-order credit reminders are suppressed; cash-day API explicitly marks financial incompleteness instead of publishing profit');
+  for(const e of await h.verify(db))assert.equal(h.hash(await h.snapshot(db,e.evidence.order_id)),e.evidence.snapshot_hash);
+  assert.deepEqual((await db.query('SELECT * FROM stock_batches ORDER BY id'))[0],stockBefore);assert.equal((await db.query('SELECT fifo_cost_total FROM order_items WHERE order_id=9'))[0][0].fifo_cost_total,null);check('FIFO batch quantities/costs untouched; unsupported historical sale cost stays NULL');
+  await db.query("INSERT INTO store_settings(id,store_name) VALUES(1,'Synthetic hold test store')");
+  const sale=await request('/api/orders/checkout','POST',{channel:'pos',customer_id:2,fulfillment_type:'pickup',items:[{variant_id:1,quantity:1,unit_price:500}],payments:[{payment_method:'cash',amount:500}]});
+  const saleBody=await sale.json();assert.equal(sale.status,201,JSON.stringify(saleBody));
+  assert.equal(Number((await db.query('SELECT quantity_remaining FROM stock_batches WHERE variant_id=1'))[0][0].quantity_remaining),9);
+  assert.equal(Number((await db.query('SELECT fifo_cost_total FROM order_items WHERE order_id<>9 ORDER BY id DESC LIMIT 1'))[0][0].fifo_cost_total),150);
+  await h.verify(db);check('Unrelated authenticated cash checkout still persists and deducts one oldest FIFO unit at original Rs150 cost while held evidence remains unchanged');
+  fs.writeFileSync(path.join(root,'.print-test/historical-reconciliation-results.json'),JSON.stringify(evidence,null,2)+'\n');console.log(JSON.stringify(evidence,null,2));
+ }finally{if(server)await new Promise(resolve=>server.close(resolve));if(pool)await pool.end();await db.end();}
+}
+main().catch(e=>{console.error(e.stack);process.exitCode=1});

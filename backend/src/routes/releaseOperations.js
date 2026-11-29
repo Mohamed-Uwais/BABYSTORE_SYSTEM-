@@ -3,7 +3,7 @@ const handle=fn=>async(req,res)=>{try{res.json({data:await fn(req)})}catch(e){re
 router.get('/credit-bills',auth.requirePermission('customers','reports','billing'),handle(async req=>{
  let rows=await reminders.debts();if(req.query.customer_id)rows=rows.filter(r=>Number(r.customer_id)===Number(req.query.customer_id));
  if(!require('../middleware/salesScope').unrestricted(req.user)){const allowed=new Set((await require('../utils/salesAccess').cashierBills(pool)).map(o=>o.id)),fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}),today=fmt.format(new Date());rows=rows.filter(r=>fmt.format(new Date(r.created_at))<today||allowed.has(r.order_id));}
- return rows.map(({order_id,order_number,customer_id,remaining,due_date})=>({order_id,order_number,customer_id,remaining,due_date}));
+ return rows.map(({order_id,order_number,customer_id,remaining,due_date,financial_reconciliation})=>({order_id,order_number,customer_id,remaining,due_date,financial_reconciliation}));
 }));
 router.get('/notifications',auth.requirePermission('customers'),handle(async req=>{
  let rows=(await reminders.debts()).filter(d=>d.remaining>0&&d.overdue_days>7);if(!require('../middleware/salesScope').unrestricted(req.user)){const allowed=new Set((await require('../utils/salesAccess').cashierBills(pool)).map(o=>o.id));const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}),today=day.format(new Date());rows=rows.filter(r=>day.format(new Date(r.created_at))<today||allowed.has(r.order_id));}

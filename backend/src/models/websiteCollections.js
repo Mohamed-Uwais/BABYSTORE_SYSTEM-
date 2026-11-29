@@ -11,3 +11,6 @@ async function list(){const [orders]=await pool.query(`SELECT o.id,o.order_numbe
  (SELECT COALESCE(SUM(refund_amount),0) FROM order_returns WHERE order_id=o.id) returned
  FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.channel='website' ORDER BY o.id DESC LIMIT 200`);const [receipts]=await pool.query("SELECT p.*,o.order_number,r.reason reversal_reason,DATE_FORMAT(r.business_date,'%Y-%m-%d') reversal_date FROM website_collections p JOIN orders o ON o.id=p.order_id LEFT JOIN website_collection_reversals r ON r.collection_id=p.id ORDER BY p.id DESC LIMIT 200");return {orders:orders.map(o=>({...o,remaining:Math.max(0,Number(o.grand_total)-Number(o.received)-Number(o.returned))})),receipts};}
 module.exports={record,reverse,list};
+const originalRecord=record,originalReverse=reverse;
+module.exports.record=async(input,...args)=>{await require('../services/historicalReconciliation').assertClear(pool,{orderIds:[input.order_id]});return originalRecord(input,...args);};
+module.exports.reverse=async(input,...args)=>{const [rows]=await pool.query('SELECT order_id FROM website_collections WHERE id=?',[input.id]);await require('../services/historicalReconciliation').assertClear(pool,{orderIds:rows.map(r=>r.order_id)});return originalReverse(input,...args);};

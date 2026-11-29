@@ -33,10 +33,14 @@ async function run(config,manifest,{record=false,source=false}={}){
     (SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA=DATABASE()) AS unreviewed`);
    if(Number(objects.unreviewed))throw Error('Views/triggers/routines/events are not covered by the supplied table snapshot; review them before baselining');
    if(source)return {verified:true,recorded:false,source_tables:contract.length,note:'Schema only; data reconciliation and restored-backup rehearsal still required'};
-   const [[backfill]]=await db.query("SELECT COUNT(DISTINCT op.id) candidates FROM order_payments op JOIN customer_ledger cl ON cl.reference_id=op.order_id AND cl.reference_type='order' AND cl.entry_type='credit_issued' AND cl.credit_delta>0 WHERE op.payment_method='store_credit'");
-   if(Number(backfill.candidates))throw Error('Migration 013 unresolved: '+backfill.candidates+' historical payment rows need individual review; no baseline recorded');
+   const reconciliation=require('../backend/src/services/historicalReconciliation');
+   const holds=await reconciliation.verify(db),held=new Set(holds.map(r=>Number(r.evidence.order_id)));
+   const [backfill]=await db.query("SELECT DISTINCT op.id,op.order_id FROM order_payments op JOIN customer_ledger cl ON cl.reference_id=op.order_id AND cl.reference_type='order' AND cl.entry_type='credit_issued' AND cl.credit_delta>0 WHERE op.payment_method='store_credit'");
+   const uncovered=backfill.filter(p=>!held.has(Number(p.order_id)));
+   if(uncovered.length)throw Error('Migration 013 unresolved: '+uncovered.length+' historical payment rows lack snapshot-verified financial holds or individual classification; no baseline recorded');
+   const deferred=backfill.length?{migration:'013_payment_methods_expansion.sql',payment_rows:backfill.length,order_ids:[...new Set(backfill.map(r=>Number(r.order_id)))],policy:'Historical DML NOT executed on these rows. Original evidence retained under enforced application holds; this is not reconciliation acceptance.'}:null;
    const schemaHash=sha(JSON.stringify(manifest.expected_schema));
-   if(!record)return {verified:true,recorded:false,migrations:files.length,schema_sha256:schemaHash};
+   if(!record)return {verified:true,recorded:false,migrations:files.length,schema_sha256:schemaHash,financial_reconciliation_complete:!holds.length,deferred_migration_effects:deferred};
    // DDL is intentionally outside the transaction: CREATE is not rollback-safe.
    await db.query('CREATE TABLE IF NOT EXISTS schema_migrations(id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,filename VARCHAR(255) NOT NULL UNIQUE,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
    await db.query('CREATE TABLE IF NOT EXISTS migration_baseline_audit(filename VARCHAR(255) PRIMARY KEY,migration_sha256 CHAR(64) NOT NULL,snapshot_sha256 CHAR(64) NOT NULL,schema_sha256 CHAR(64) NOT NULL,verified_by VARCHAR(255) NOT NULL,verification_method VARCHAR(100) NOT NULL,recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
@@ -46,10 +50,10 @@ async function run(config,manifest,{record=false,source=false}={}){
      const filename=path.basename(file.file);
      const [[prior]]=await db.query('SELECT m.filename,a.migration_sha256,a.snapshot_sha256,a.schema_sha256 FROM schema_migrations m LEFT JOIN migration_baseline_audit a ON a.filename=m.filename WHERE m.filename=? FOR UPDATE',[filename]);
      if(prior){if(prior.migration_sha256!==file.sha256||prior.snapshot_sha256!==manifest.snapshot_sha256||prior.schema_sha256!==schemaHash)throw Error('Existing migration record lacks matching review evidence: '+filename);continue;}
-     await db.query('INSERT INTO migration_baseline_audit(filename,migration_sha256,snapshot_sha256,schema_sha256,verified_by,verification_method) VALUES(?,?,?,?,?,?)',[filename,file.sha256,manifest.snapshot_sha256,schemaHash,identity.operator,'Verified current effects; not a claim of historical execution']);
+     await db.query('INSERT INTO migration_baseline_audit(filename,migration_sha256,snapshot_sha256,schema_sha256,verified_by,verification_method) VALUES(?,?,?,?,?,?)',[filename,file.sha256,manifest.snapshot_sha256,schemaHash,identity.operator,filename==='013_payment_methods_expansion.sql'&&deferred?'Schema verified; historical DML deferred under snapshot-verified enforced financial holds':'Verified current effects; not a claim of historical execution']);
      await db.query('INSERT INTO schema_migrations(filename) VALUES(?)',[filename]);
    }
-   await db.commit();return {verified:true,recorded:true,migrations:files.length,schema_sha256:schemaHash};
+   await db.commit();return {verified:true,recorded:true,migrations:files.length,schema_sha256:schemaHash,financial_reconciliation_complete:!holds.length,deferred_migration_effects:deferred};
  }catch(error){await db.rollback();throw error;}finally{if(locked)await db.query("SELECT RELEASE_LOCK('littora:reviewed-baseline')");await db.end();}
 }
 module.exports={run};

@@ -9618,5 +9618,35 @@
       },
       "native_linux": "Unavailable: WSL not installed. Git Linux-style checkout bytes verified on Windows; native MySQL 8.0.46 restored-data rehearsal remains required."
     }
+  },
+  "historical_financial_hold_followup": {
+    "date": "2026-11-29",
+    "parent": "4a0fbd5",
+    "schema_fingerprints": "Unchanged; all 50 migration SQL hashes unchanged.",
+    "local_database": "littora_fixture_mx1jfn4c",
+    "local_engine": "8.0.45",
+    "source": "Reviewed 42-table schema-only snapshot; newly generated synthetic fixtures, no production rows",
+    "tests": [
+      "Actual isolated server verified before mutation; schema-only source and reviewed upgrade applied to fresh scratch",
+      "Uncovered migration-013 candidates fail closed",
+      "Rehearsal plan cannot be replayed against another database/instance",
+      "Changed-source refusal rolls back earlier classifications and holds atomically",
+      "Two unknown orders retained; distinct courier/customer entries and all balances/ledger facts unchanged",
+      "Identical retry creates no duplicate audit records or classifications",
+      "Concurrent reconciliation retries preserve exactly one audit per order",
+      "Held orders and shared courier/customer account dependencies blocked; unrelated order allowed",
+      "Strict 50-file/schema baseline explicitly records deferred historical DML and retries without rewriting audit",
+      "Baseline refuses modified held evidence; no hash/schema bypass",
+      "Corrupted hold evidence fails closed",
+      "Authenticated HTTP: held refunds/total edits/new account billing/repayments/reversals blocked; original bill readable; original labels retained; unknown customer balance is NULL; aggregate report unavailable; cashier cannot read owner evidence",
+      "Real collection report marks incomplete coverage and retained undated hold facts",
+      "Dependent-order credit reminders are suppressed; cash-day API explicitly marks financial incompleteness instead of publishing profit",
+      "FIFO batch quantities/costs untouched; unsupported historical sale cost stays NULL",
+      "Unrelated authenticated cash checkout still persists and deducts one oldest FIFO unit at original Rs150 cost while held evidence remains unchanged"
+    ],
+    "unit_tests": "122 passed; zero failed/skipped",
+    "builds": "POS and website production builds passed; no loading-performance claim",
+    "browser": "Manual visual acceptance pending; full browser automation was not performed",
+    "production_rehearsal": "Owner reported original backup/restore/recovery gates passed on 8.0.46; the newly changed hold policy has NOT yet been applied/tested on that restored data. Do not treat local fixtures as production reconciliation evidence."
   }
 }

@@ -69,3 +69,17 @@ SELECT v.id,v.sku,v.current_stock,
  (SELECT COALESCE(SUM(quantity_remaining),0) FROM stock_batches b WHERE b.variant_id=v.id AND b.expires_on<DATE(UTC_TIMESTAMP()+INTERVAL 330 MINUTE)) expired
 FROM product_variants v HAVING current_stock-expired<reserved;
 SELECT COUNT(*) original_identity_unknown FROM order_items WHERE product_snapshot IS NULL;
+
+-- Reviewed deferral is NOT a claim that historical migration-013 DML ran.
+-- Holds retain original evidence and block related financial mutations/recognition.
+SELECT id,staff_id,reason,created_at,
+ JSON_EXTRACT(evidence,'$.order_id') held_order_id,
+ JSON_UNQUOTE(JSON_EXTRACT(evidence,'$.state')) reconciliation_state,
+ JSON_UNQUOTE(JSON_EXTRACT(evidence,'$.snapshot_hash')) original_evidence_sha256
+FROM inventory_operations WHERE operation='historical_financial_hold';
+SELECT op.id payment_id,op.order_id,
+ EXISTS(SELECT 1 FROM inventory_operations h WHERE h.operation='historical_financial_hold'
+   AND JSON_EXTRACT(h.evidence,'$.order_id')=op.order_id) has_hold
+FROM order_payments op WHERE op.payment_method='store_credit'
+AND EXISTS(SELECT 1 FROM customer_ledger l WHERE l.reference_type='order'
+ AND l.reference_id=op.order_id AND l.entry_type='credit_issued' AND l.credit_delta>0);

@@ -69,7 +69,7 @@ export default function Dashboard() {
       setLowStock(low.data.data);
       setPaymentMethods(pay.data.data);
       setRecentOrders(recent.data.data);
-    }).catch(() => { if (!cancelled) setLoadError('Unable to load dashboard. Please retry.'); }).finally(() => { if (!cancelled) setLoading(false); });
+    }).catch(error => { if (!cancelled) setLoadError(error.response?.data?.message||'Unable to load dashboard. Please retry.'); }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [chartDays]);
 

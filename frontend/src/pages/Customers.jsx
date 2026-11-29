@@ -267,10 +267,10 @@ export default function Customers() {
               <div className="grid grid-cols-2 gap-3 border-b border-slate-100 p-5 dark:border-slate-800 sm:grid-cols-4">
                 {[
                   { label: 'Total Orders', value: detail.total_orders },
-                  { label: 'Total Spent', value: money(detail.total_spent), mono: true },
+                  { label: 'Total Spent', value: detail.financial_reconciliation?'Unresolved':money(detail.total_spent), mono: true },
                   { label: 'Loyalty Points', value: detail.loyalty_points_balance },
                   { label: Number(detail.credit_balance) > 0 ? 'Outstanding Credit' : Number(detail.credit_balance) < 0 ? 'Store Credit Available' : 'Credit Balance',
-                    value: Number(detail.credit_balance) !== 0 ? money(Math.abs(detail.credit_balance)) : 'None',
+                    value: detail.financial_reconciliation?'Unresolved':Number(detail.credit_balance) !== 0 ? money(Math.abs(detail.credit_balance)) : 'None',
                     mono: Number(detail.credit_balance) !== 0,
                     color: Number(detail.credit_balance) > 0 ? 'text-red-600 dark:text-red-400' : Number(detail.credit_balance) < 0 ? 'text-emerald-600 dark:text-emerald-400' : '' },
                 ].filter((s,i)=>['owner','admin'].includes(user?.role)||i>=2).map(s => (

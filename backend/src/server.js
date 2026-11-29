@@ -32,6 +32,7 @@ const userController = require('./controllers/userController');
 const { protect, requirePermission } = require('./middleware/authMiddleware');
 const { randomUUID } = require('node:crypto');
 const errorHandler = require('./middleware/errorHandler');
+const historicalGuard = require('./middleware/historicalReconciliation');
 
 const app = express();
 
@@ -70,7 +71,8 @@ app.use(require('./middleware/reviewIsolation').middleware(db));
 
 // Public API (no auth required — for website visitors)
 app.use('/api/public', publicRoutes);
-app.use('/api/operations',protect,require('./routes/releaseOperations'));
+app.use('/api/operations',protect,historicalGuard('release'),require('./routes/releaseOperations'));
+app.use('/api/reconciliation',protect,require('./routes/reconciliationRoutes'));
 app.get('/sitemap.xml',async(req,res,next)=>{try{res.type('application/xml').send(await require('./services/websiteSitemap').render(db));}catch(e){next(e)}});
 app.get('/robots.txt',(req,res)=>res.type('text/plain').send('User-agent: *\nDisallow: /checkout\nDisallow: /track\nDisallow: /order-confirmation\nDisallow: /api/\nSitemap: https://littora.lk/sitemap.xml\n'));
 
@@ -79,8 +81,8 @@ app.post('/webhook/koombiyo', async(req,res,next)=>{const cfg=await require('./m
 
 app.use('/api/auth', authRoutes);
 app.use('/api/products', protect, requirePermission('inventory', 'billing'), productRoutes);
-app.use('/api/orders', protect, requirePermission('orders', 'billing'), orderRoutes);
-app.use('/api/customers', protect, requirePermission('customers', 'billing'), customerRoutes);
+app.use('/api/orders', protect, requirePermission('orders', 'billing'), historicalGuard('orders'), orderRoutes);
+app.use('/api/customers', protect, requirePermission('customers', 'billing'), historicalGuard('customers'), customerRoutes);
 app.use('/api/suppliers', protect, requirePermission('purchasing'), supplierRoutes);
 app.use('/api/purchase-orders', protect, requirePermission('purchasing'), purchaseOrderRoutes);
 app.use('/api/catalog', protect, requirePermission('inventory'), catalogRoutes);
@@ -90,15 +92,15 @@ app.use('/api/settings', protect, (req, res, next) => {
   if (req.method === 'GET' && req.path === '/') return next(); // Receipt/store metadata is needed by cashiers.
   return requirePermission('settings')(req, res, next);
 }, settingsRoutes);
-app.use('/api/dashboard', protect, requirePermission('reports'), dashboardRoutes);
+app.use('/api/dashboard', protect, requirePermission('reports'), historicalGuard('aggregate'), dashboardRoutes);
 app.use('/api/delivery', protect, requirePermission('deliveries', 'billing'), deliveryRoutes);
 app.use('/api/tags', protect, requirePermission('inventory'), tagRoutes);
-app.use('/api/reports', protect, requirePermission('reports'), reportRoutes);
-app.use('/api/insights', protect, requirePermission('reports'), insightRoutes);
+app.use('/api/reports', protect, requirePermission('reports'), historicalGuard('reports'), reportRoutes);
+app.use('/api/insights', protect, requirePermission('reports'), historicalGuard('aggregate'), insightRoutes);
 app.use('/api/promotions', protect, requirePermission('inventory', 'billing'), promotionRoutes);
 app.use('/api/koombiyo', protect, requirePermission('deliveries'), koombiyoRoutes);
 app.use('/api/quotations', protect, requirePermission('billing'), quotationRoutes);
-app.use('/api/settlements', protect, requirePermission('reports'), settlementRoutes);
+app.use('/api/settlements', protect, requirePermission('reports'), historicalGuard('settlements'), settlementRoutes);
 app.use('/api/expenses', protect, requirePermission('reports'), expenseRoutes);
 app.use('/api/chatbot', protect, requirePermission('reports'), chatbotRoutes);
 

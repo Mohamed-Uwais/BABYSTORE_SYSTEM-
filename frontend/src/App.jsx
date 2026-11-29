@@ -24,6 +24,7 @@ const Expenses = lazy(() => import('./pages/Expenses'));
 import PermissionRoute from './components/PermissionRoute';
 import Sidebar from './components/Sidebar';
 import { useAuth } from './context/AuthContext';
+import HistoricalReconciliation from './components/HistoricalReconciliation';
 
 function DefaultRedirect() {
   const { user, loading, sessionError, restoreSession, landingPath } = useAuth();
@@ -38,6 +39,7 @@ function AppLayout({ children }) {
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
       <main className="flex-1 overflow-y-auto pb-14 lg:pb-0">
+        <HistoricalReconciliation />
         {children}
       </main>
     </div>

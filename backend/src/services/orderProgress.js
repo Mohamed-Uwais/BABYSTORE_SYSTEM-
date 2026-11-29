@@ -19,6 +19,7 @@ async function decorate(db,orders){for(const order of orders){
  const [events]=await db.query('SELECT e.id,e.previous_status,e.status,e.reason,e.correction,e.created_at,u.full_name staff FROM fulfilment_events e LEFT JOIN users u ON u.id=e.staff_id WHERE e.order_id=? ORDER BY e.id',[id]);order.fulfilment_timeline=events;
  }return orders;}
 async function transition(db,id,status,user,{reason,correction=false}={}){
+ await require('./historicalReconciliation').assertClear(db,{orderIds:[id]});
  const c=await db.getConnection();try{await c.beginTransaction();const [[order]]=await c.query('SELECT * FROM orders WHERE id=? FOR UPDATE',[id]);if(!order)throw Error('Order not found');if(['cancelled','refunded'].includes(order.status)&&!correction)throw Error('Cancelled or fully returned orders have no next fulfilment action');const current=fulfilment(order),steps=sequence(order.fulfillment_type);
  if(current===status){await c.commit();return;}
  if(current==='placed'&&['confirmed','cancelled'].includes(status)){await c.commit();return status==='confirmed'?require('../models/orderModel').acceptOrder(id,user.id):require('../models/orderModel').rejectOrder(id,user.id,reason);}
@@ -30,3 +31,4 @@ async function transition(db,id,status,user,{reason,correction=false}={}){
  await c.commit();}catch(e){await c.rollback();throw e;}finally{c.release();}
 }
 module.exports={decorate,transition,fulfilment,sequence};
+module.exports.decorate=async(db,orders)=>{await decorate(db,orders);await require('./historicalReconciliation').decorate(db,orders);for(const o of orders)if(o.financial_reconciliation){o.payment_status='reconciliation_required';o.settlement_status='Reconciliation required';}return orders;};

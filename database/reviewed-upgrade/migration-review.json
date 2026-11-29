@@ -78,7 +78,7 @@
       "file": "database/migrations/013_payment_methods_expansion.sql",
       "sha256": "e8236e8c7e74e2b3276512a4362991a50286a64a1b763c4790dcf18b959878a5",
       "status": "schema-present-data-unverified",
-      "review": "payment_method enum includes store_credit/pay_later/cod. The joined historical UPDATE cannot be proven from DDL. Baseline refuses matching rows until individually reconciled."
+      "review": "payment_method enum includes store_credit/pay_later/cod. Historical meanings require owner evidence. Reviewed classification changes only individually snapshotted payment labels. Remaining matching rows must have immutable, hash-verified financial holds enforced by the matching backend release. Baseline records historical DML as explicitly deferred, never executed or reconciled. Uncovered or changed evidence is refused."
     },
     {
       "file": "database/migrations/014_quotations.sql",
@@ -482,5 +482,14 @@
     "affected_migrations": 17,
     "sql_semantics": "Unchanged; canonical LF migration contents match parent Git blobs. Source/target schema fingerprints unchanged.",
     "rehearsal": "Fresh isolated 8.0.45 schema rehearsal; production-data and 8.0.46 rehearsal remain owner tasks."
+  },
+  "historical_financial_hold_followup": {
+    "parent": "4a0fbd5baff43fad52a6b0dbd79e0dc26889c157",
+    "schema_change": false,
+    "migration_sql_changed": false,
+    "audit_storage": "Existing inventory_operations: historical_credit_classification and historical_financial_hold",
+    "owner_decision": "Legacy store_credit meant pay_later; unexplained financial amounts remain unknown.",
+    "policy": "No guessed balance, receipt, cost or date. Snapshot original payments, ledger, accounts, items and returns. Hold unknown orders and related customer/courier accounts. Existing receipts remain readable. No automatic hold release.",
+    "production_status": "Not applied. Matching new backend, owner acceptance of restricted operations/reports and repeated restored-data rehearsal required."
   }
 }

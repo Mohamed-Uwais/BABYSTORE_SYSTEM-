@@ -50,6 +50,7 @@ async function getUnsettledOrders(courierCode,includeSettled=false) {
 }
 
 async function recordSettlement({ courierCode, amount, deliveryIds, notes, userId, method, account, key, allocations, businessDate, sourceReceiptId, preview=false }) {
+  await require('../services/historicalReconciliation').assertCourier(db,courierCode);
   const receiptDate=businessDate||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   if(!/^\d{4}-\d{2}-\d{2}$/.test(receiptDate)||Number.isNaN(Date.parse(receiptDate))||new Date(receiptDate).toISOString().slice(0,10)!==receiptDate)throw Error('Enter a valid business receipt date');
   const cents=Math.round(amount*100);
@@ -135,6 +136,7 @@ async function getRemittances(courierCode) {
 }
 
 async function reverseRemittance(courierCode,id,reason,userId,businessDate=null) {
+  await require('../services/historicalReconciliation').assertCourier(db,courierCode);
   if(typeof reason!=='string'||!reason.trim()||reason.length>500)throw Error('Enter a reversal reason');
   const conn=await db.getConnection();
   try{
@@ -192,3 +194,5 @@ async function getBackfillPreview() {
 }
 
 module.exports = { getCourierSummaries, getUnsettledOrders, recordSettlement, reverseRemittance, getRemittances, getBackfillPreview };
+module.exports.getCourierSummaries=async()=>{const rows=await getCourierSummaries(),h=require('../services/historicalReconciliation'),s=h.scope(await h.holds(db));return rows.map(r=>s.accounts.has(Number(r.courier_customer_id))?{...r,recorded_outstanding:r.outstanding,outstanding:null,financial_reconciliation:{state:'unresolved',message:'Courier account has unresolved historical financial evidence'}}:r);};
+module.exports.getUnsettledOrders=async(...args)=>{const rows=await getUnsettledOrders(...args);await require('../services/historicalReconciliation').decorate(db,rows);return rows.map(r=>r.financial_reconciliation?{...r,remaining:null,settlement_status:'Reconciliation required'}:r);};

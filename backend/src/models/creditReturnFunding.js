@@ -2,6 +2,7 @@ const u=require('../utils/cashReconciliation'),math=require('../utils/creditRetu
 const parse=v=>typeof v==='string'?JSON.parse(v):v;
 async function journals(db,orderId){const [rows]=await db.query("SELECT id,evidence FROM inventory_operations WHERE operation='credit_return_funding' AND JSON_EXTRACT(evidence,'$.order_id')=? ORDER BY id",[orderId]);return rows.map(r=>({id:r.id,...parse(r.evidence)}));}
 async function state(db,orderId,currentReturnId=null){
+ await require('../services/historicalReconciliation').assertClear(db,{orderIds:[orderId]});
  const [[o]]=await db.query(`SELECT o.*,(SELECT COALESCE(SUM(amount),0) FROM order_payments WHERE order_id=o.id AND payment_method='pay_later') issued,
  (SELECT COALESCE(SUM(amount),0) FROM credit_receipts p WHERE order_id=o.id AND NOT EXISTS(SELECT 1 FROM credit_receipt_reversals v WHERE v.receipt_id=p.id)) received,
  (SELECT IF(COUNT(*)=COUNT(fifo_cost_total),SUM(fifo_cost_total),NULL) FROM order_items WHERE order_id=o.id) original_fifo FROM orders o WHERE id=?`,[orderId]);

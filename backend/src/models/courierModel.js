@@ -11,6 +11,7 @@ async function getCourierByCode(code) {
 }
 
 async function assignDelivery(orderId, data) {
+  await require('../services/historicalReconciliation').assertClear(db,{orderIds:[orderId]});
   const connection=await db.getConnection();
   try {
   await connection.beginTransaction();

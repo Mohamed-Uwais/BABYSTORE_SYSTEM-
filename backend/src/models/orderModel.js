@@ -41,6 +41,7 @@ const next = String(Number(row.maxNum) + 1).padStart(6, '0');
  * }
  */
 async function createOrder(payload, transactionConnection = null) {
+  await require('../services/historicalReconciliation').assertClear(transactionConnection||db,{customerIds:[payload.customer_id]});
   payload = normalizeOrder(payload);
   const connection = transactionConnection || await db.getConnection();
   let numberLock = false;
@@ -461,6 +462,7 @@ async function remainingRefund(connection, order, item, returned, refundedValue,
 }
 
 async function processRefund(orderId, refundData, processedBy) {
+  await require('../services/historicalReconciliation').assertClear(db,{orderIds:[orderId]});
   const connection = await db.getConnection();
   try {
     await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
@@ -559,6 +561,7 @@ async function getOrderReturns(orderId) {
 }
 
 async function processReturnExchange(data, processedBy, transactionConnection = null) {
+  await require('../services/historicalReconciliation').assertClear(transactionConnection||db,{orderIds:[data.original_order_id,data.order_id]});
   const connection = transactionConnection || await db.getConnection();
   try {
     if (!transactionConnection){await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');await connection.beginTransaction();}
@@ -657,6 +660,7 @@ async function processReturnExchange(data, processedBy, transactionConnection = 
 
 // The return and replacement must either both commit or both roll back.
 async function processExchange(data, processedBy) {
+  await require('../services/historicalReconciliation').assertClear(db,{orderIds:[data.original_order_id,data.order_id]});
   if (!data.replacement && !data.submission_key) return processReturnExchange(data, processedBy);
   const connection = await db.getConnection();
   let numberLock = false;
@@ -730,6 +734,7 @@ async function searchOrderForReturn(query) {
 }
 
 async function getOrderItemsForReturn(orderId,connection=db) {
+  await require('../services/historicalReconciliation').assertClear(connection,{orderIds:[orderId]});
   const [items] = await connection.query(
     `SELECT oi.id AS order_item_id, oi.variant_id, oi.quantity, oi.unit_price, oi.line_total, oi.refund_paid_amount,
             pv.variant_label, pv.sku, p.name AS product_name,
@@ -749,6 +754,7 @@ async function getOrderItemsForReturn(orderId,connection=db) {
 }
 
 async function acceptOrder(orderId, acceptedBy) {
+  await require('../services/historicalReconciliation').assertClear(db,{orderIds:[orderId]});
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -826,6 +832,7 @@ async function acceptOrder(orderId, acceptedBy) {
 }
 
 async function rejectOrder(orderId, rejectedBy, rejectionReason) {
+  await require('../services/historicalReconciliation').assertClear(db,{orderIds:[orderId]});
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -882,3 +889,5 @@ async function getPendingOrders() {
 }
 
 module.exports = { processExchange, createOrder, getOrderById, getAllOrders, getBestSellers, processRefund, getOrderReturns, processReturnExchange, searchOrderForReturn, getOrderItemsForReturn, acceptOrder, rejectOrder, getPendingOrders };
+const readOriginal=module.exports.getOrderById;
+module.exports.getOrderById=async id=>{const order=await readOriginal(id);if(order){const h=require('../services/historicalReconciliation');await h.decorate(db,[order]);const [audit]=await db.query("SELECT evidence FROM inventory_operations WHERE operation='historical_credit_classification' AND JSON_EXTRACT(evidence,'$.order_id')=?",[Number(id)]);if(audit.length){const e=h.parse(audit[0].evidence);for(const p of order.payments){const original=e.original.payments.find(x=>x.id===p.id);if(original&&original.payment_method!==p.payment_method)p.recorded_payment_method=original.payment_method;}order.historical_payment_classification='Legacy payment labels clarified as pay later by owner review. Original recorded labels, amounts and dates are retained in the audit.';}}return order;};

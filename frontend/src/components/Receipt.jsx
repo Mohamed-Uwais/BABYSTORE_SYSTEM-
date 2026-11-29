@@ -307,9 +307,11 @@ export default function Receipt({ orderId, onClose, pendingPrint, customerId }) 
             {order.credits?.map((c,i)=><p key={i}>Return on {c.original_order_number||'#'+c.original_order_id}{c.replacement_order_id && <> · Replacement {c.replacement_order_number||'#'+c.replacement_order_id} · Paid credit applied {money(c.applied_amount,cur)}</>}{c.no_cash_refund&&<> · Original debt reduced {money(c.debt_relief,cur)} · Debt carried to replacement {money(c.debt_transferred,cur)} · No cash refund</>}{Number(c.residual_amount)>0 && <> · {c.residual_method} balance {money(c.residual_amount,cur)}</>}</p>)}
             {/* Payments */}
             <p className="font-medium">Payment:</p>
+            {order.financial_reconciliation&&<p>Historical financial reconciliation pending. Recorded bill values below are unchanged; they do not establish an approved outstanding balance.</p>}
+            {order.historical_payment_classification&&<p>{order.historical_payment_classification}</p>}
             {order.payments.map((p, i) => (
               <div key={i} className="flex justify-between">
-                <span>{PAYMENT_LABELS[p.payment_method] || p.payment_method}</span>
+                <span>{PAYMENT_LABELS[p.recorded_payment_method||p.payment_method] || p.recorded_payment_method||p.payment_method}{p.recorded_payment_method&&<> (classified as {PAYMENT_LABELS[p.payment_method]||p.payment_method})</>}</span>
                 <span>{money(p.amount, cur)}</span>
               </div>
             ))}

@@ -62,7 +62,7 @@ async function getCustomerByPhone(phone) {
 async function findOrCreateCustomer({ phone, full_name, email, address, city, customer_type, source_channel }) {
   phone=require('../utils/phone').normalizeMobile(phone);
   const existing = await getCustomerByPhone(phone);
-  if (existing) return existing;
+  if (existing) {await require('../services/historicalReconciliation').assertClear(db,{customerIds:[existing.id]});return existing;}
 
   const [result] = await db.query(
     `INSERT INTO customers (phone, full_name, email, address, city, customer_type, source_channel)
@@ -75,6 +75,7 @@ async function findOrCreateCustomer({ phone, full_name, email, address, city, cu
 }
 
 async function updateCustomer(id, data) {
+  await require('../services/historicalReconciliation').assertClear(db,{customerIds:[id]});
   const { full_name, phone, email, address, city } = data;
   await db.query(
     `UPDATE customers SET full_name = ?, phone = ?, email = ?, address = ?, city = ? WHERE id = ?`,
@@ -84,6 +85,7 @@ async function updateCustomer(id, data) {
 }
 
 async function convertToLoyalty(id) {
+  await require('../services/historicalReconciliation').assertClear(db,{customerIds:[id]});
   const [[customer]] = await db.query('SELECT customer_type FROM customers WHERE id = ?', [id]);
   if (!customer) throw new Error('Customer not found');
   if (customer.customer_type === 'loyalty') throw new Error('Customer is already a loyalty member');
@@ -96,6 +98,7 @@ async function convertToLoyalty(id) {
 }
 
 async function recordCreditRepayment(customerId, amount, notes, createdBy, options={}) {
+  await require('../services/historicalReconciliation').assertClear(db,{customerIds:[customerId],orderIds:[options.order_id]});
   const {moneyCents}=require('../utils/settlementAllocation');
   const cents=moneyCents(amount,'repayment');
   const {order_id,method,account,business_receipt_date,key}=options;
@@ -154,6 +157,7 @@ async function recordCreditRepayment(customerId, amount, notes, createdBy, optio
 }
 
 async function reverseCreditReceipt(customerId,receiptId,reason,staffId,businessDate=null) {
+  await require('../services/historicalReconciliation').assertClear(db,{customerIds:[customerId]});
   if(typeof reason!=='string'||!reason.trim()||reason.length>500)throw Error('A reversal reason is required');
   const connection=await db.getConnection();
   try {
@@ -178,6 +182,7 @@ async function addLedgerEntry(connection, {
   customer_id, entry_type, points_delta = 0, credit_delta = 0,
   reference_type, reference_id, notes, created_by
 }) {
+  await require('../services/historicalReconciliation').assertClear(connection,{customerIds:[customer_id],orderIds:reference_type==='order'?[reference_id]:[]});
   const [inserted] = await connection.query(
     `INSERT INTO customer_ledger
       (customer_id, entry_type, points_delta, credit_delta, reference_type, reference_id, notes, created_by)
@@ -201,3 +206,4 @@ module.exports = {
   findOrCreateCustomer, updateCustomer, convertToLoyalty,
   recordCreditRepayment, reverseCreditReceipt, addLedgerEntry,
 };
+for(const name of ['getAllCustomers','getCustomerById','getCustomerByPhone']){const read=module.exports[name];module.exports[name]=async(...args)=>{const result=await read(...args);await require('../services/historicalReconciliation').decorate(db,Array.isArray(result)?result:[result],'customer');return result;};}
