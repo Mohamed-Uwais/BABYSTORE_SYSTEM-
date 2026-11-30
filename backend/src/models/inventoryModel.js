@@ -8,7 +8,7 @@ async function adjustStock(input,externalConnection=null) {
   const key=created_by+':'+submission_key;
   const connection=externalConnection||await db.getConnection();
   try {
-    if(!externalConnection)await connection.beginTransaction();
+    if(!externalConnection)await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
     const [[variant]]=await connection.query('SELECT current_stock FROM product_variants WHERE id=? FOR UPDATE',[variant_id]);
     if(!variant)throw Error('Variant not found');
     const [[prior]]=await connection.query('SELECT * FROM inventory_adjustments WHERE submission_key=?',[key]);
@@ -23,7 +23,7 @@ async function adjustStock(input,externalConnection=null) {
     if(after<0)throw Error('Adjustment would take stock below zero');
     const reserved=await require('../services/stockReservations').reserved(connection,variant_id);
     if(after<reserved)throw Error('Resolve active website reservations before reducing physical stock below reserved stock');
-    const [batches]=await connection.query('SELECT id,quantity_remaining,unit_cost FROM stock_batches WHERE variant_id=? AND quantity_remaining>0 ORDER BY received_at,id FOR UPDATE',[variant_id]);
+    const [batches]=await connection.query(`SELECT id,quantity_remaining,unit_cost FROM stock_batches WHERE variant_id=? AND quantity_remaining>0 AND ${require('../services/inventoryBoundary').batchSQL()} ORDER BY received_at,id FOR UPDATE`,[variant_id]);
     if(batches.reduce((n,b)=>n+Number(b.quantity_remaining),0)!==before)throw Error('Existing stock lacks matching receipt evidence. Reconcile historical batches before adjusting.');
     const allocations=[];
     if(qty>0){
@@ -68,10 +68,12 @@ async function batchEvidence(variantId) {
   const [[variant]]=await db.query('SELECT current_stock FROM product_variants WHERE id=?',[variantId]);
   if(!variant)throw Error('Variant not found');
   const [batches]=await db.query('SELECT id,quantity_received,quantity_remaining,unit_cost,received_at,purchase_order_id FROM stock_batches WHERE variant_id=? ORDER BY received_at,id',[variantId]);
-  const documented=batches.reduce((n,b)=>n+Number(b.quantity_remaining),0);
-  const [[quarantine]]=await db.query("SELECT (SELECT COALESCE(SUM(e.quantity_remaining),0) FROM purchase_receipt_exceptions e JOIN purchase_order_items i ON i.id=e.purchase_order_item_id WHERE i.variant_id=? AND e.disposition='quarantine')+(SELECT COALESCE(SUM(quantity_remaining),0) FROM return_inventory_lots WHERE variant_id=?) qty",[variantId,variantId]);
+  const cutover=await require('../services/inventoryBoundary').state(db);const visible=(await require('../services/inventoryBoundary').decorate(db,[{...variant,variant_id:Number(variantId)}]))[0];variant.current_stock=visible.current_stock;
+  const activeBatches=batches.filter(b=>!cutover.activated_at||Number(b.id)>Number(cutover.legacy_batch_max));
+  const documented=activeBatches.reduce((n,b)=>n+Number(b.quantity_remaining),0);
+  const [[quarantine]]=await db.query("SELECT (SELECT COALESCE(SUM(e.quantity_remaining),0) FROM purchase_receipt_exceptions e JOIN purchase_order_items i ON i.id=e.purchase_order_item_id WHERE i.variant_id=? AND e.disposition='quarantine' AND e.id>COALESCE((SELECT legacy_exception_max FROM inventory_cutover WHERE activated_at IS NOT NULL),0))+(SELECT COALESCE(SUM(quantity_remaining),0) FROM return_inventory_lots WHERE variant_id=? AND id>COALESCE((SELECT legacy_return_lot_max FROM inventory_cutover WHERE activated_at IS NOT NULL),0)) qty",[variantId,variantId]);
   const [[reserved]]=await db.query("SELECT COALESCE(SUM(quantity),0) qty FROM website_stock_reservations WHERE variant_id=? AND state='active'",[variantId]);
-  return {physical_stock:Number(variant.current_stock)+Number(quarantine.qty),saleable_pool_stock:Number(variant.current_stock),reserved_stock:Number(reserved.qty),expired_stock:await require('../services/stockExpiry').expired(db,variantId),sellable_stock:Math.max(0,Number(variant.current_stock)-Number(reserved.qty)-await require('../services/stockExpiry').expired(db,variantId)),quarantined_stock:Number(quarantine.qty),documented_stock:documented,undocumented_stock:Number(variant.current_stock)-documented,batches};
+  return {physical_stock:cutover.activated_at&&visible.opening_quantity==null?null:Number(visible.opening_state==='awaiting_cost'?visible.opening_quantity:variant.current_stock)+Number(quarantine.qty),saleable_pool_stock:Number(variant.current_stock),reserved_stock:Number(reserved.qty),expired_stock:await require('../services/stockExpiry').expired(db,variantId),sellable_stock:Math.max(0,Number(variant.current_stock)-Number(reserved.qty)-await require('../services/stockExpiry').expired(db,variantId)),quarantined_stock:Number(quarantine.qty),documented_stock:documented,undocumented_stock:Number(variant.current_stock)-documented,opening_state:visible.opening_state,batches:batches.map(b=>({...b,inventory_pool:!cutover.activated_at||Number(b.id)>Number(cutover.legacy_batch_max)?'active':'legacy_evidence'}))};
 }
 
 async function reconcileStock(input) {
@@ -87,7 +89,8 @@ async function reconcileStock(input) {
   const hash=require('crypto').createHash('sha256').update(JSON.stringify({variant_id,reason,batches})).digest('hex');
   const connection=await db.getConnection();
   try{
-    await connection.beginTransaction();
+    await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
+    if((await require('../services/inventoryBoundary').state(connection)).activated_at)throw Error('Legacy receipt reconstruction is superseded by owner opening inventory');
     const [[variant]]=await connection.query('SELECT current_stock FROM product_variants WHERE id=? FOR UPDATE',[variant_id]);
     if(!variant)throw Error('Variant not found');
     const [[prior]]=await connection.query('SELECT request_hash FROM inventory_adjustments WHERE submission_key=?',[key]);
@@ -115,7 +118,7 @@ async function getAllVariantsSimple() {
     WHERE pv.is_active = TRUE AND p.is_active = TRUE
     ORDER BY p.name ASC, pv.variant_label ASC
   `);
-  return rows;
+  return require('../services/inventoryBoundary').decorate(db,rows);
 }
 
 module.exports = { adjustStock, getMovements, stockToggle, getAllVariantsSimple, batchEvidence, reconcileStock };

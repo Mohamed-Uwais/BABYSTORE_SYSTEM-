@@ -197,7 +197,7 @@ async function getCustomerInsights() {
 
 async function getLowStock() {
   const [rows] = await db.query(`
-    SELECT pv.id, pv.sku, pv.variant_label, pv.current_stock, pv.low_stock_threshold,
+    SELECT pv.id, pv.sku, pv.variant_label, ${require('../services/inventoryBoundary').stockSQL('pv')} current_stock, pv.low_stock_threshold,
            pv.reorder_suggestion_qty, pv.retail_price, p.name AS product_name
     FROM product_variants pv
     JOIN products p ON p.id = pv.product_id

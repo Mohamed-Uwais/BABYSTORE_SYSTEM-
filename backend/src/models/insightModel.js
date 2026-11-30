@@ -48,7 +48,7 @@ async function getReorderPredictions() {
 
 async function getDeadStock() {
   const [rows] = await db.query(`
-    SELECT pv.id AS variant_id, pv.sku, pv.variant_label, pv.current_stock,
+    SELECT pv.id AS variant_id, pv.sku, pv.variant_label, ${require('../services/inventoryBoundary').stockSQL('pv')} current_stock,
            pv.retail_price, pv.cost_price, p.name AS product_name, p.id AS product_id,
            COALESCE(sales.units_sold_30d, 0) AS units_sold_30d,
            COALESCE(sales.units_sold_90d, 0) AS units_sold_90d,
@@ -112,7 +112,7 @@ async function getDeadStock() {
 
 async function getLowStockWithSupplier() {
   const [rows] = await db.query(`
-    SELECT pv.id AS variant_id, pv.sku, pv.variant_label, pv.current_stock,
+    SELECT pv.id AS variant_id, pv.sku, pv.variant_label, ${require('../services/inventoryBoundary').stockSQL('pv')} current_stock,
            pv.low_stock_threshold, pv.reorder_suggestion_qty, pv.retail_price, pv.cost_price,
            p.name AS product_name, p.id AS product_id,
            last_po.supplier_id AS last_supplier_id, s.name AS last_supplier_name

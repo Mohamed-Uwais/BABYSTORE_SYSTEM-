@@ -67,7 +67,7 @@ async function staffSalesQuery(dateCondition, params) {
 // Best sellers — item-level, settled statuses
 async function bestSellersQuery(dateCondition, params, limit = 10) {
   const [rows] = await db.query(`
-    SELECT pv.id AS variant_id, pv.sku, pv.variant_label, pv.retail_price, pv.current_stock,
+    SELECT pv.id AS variant_id, pv.sku, pv.variant_label, pv.retail_price, ${require('../services/inventoryBoundary').stockSQL('pv')} current_stock,
            p.name AS product_name, pv.image_url,
            SUM(oi.quantity) AS units_sold,
            SUM(oi.quantity * oi.unit_price - COALESCE(oi.discount_amount, 0)) AS revenue

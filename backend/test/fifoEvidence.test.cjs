@@ -4,6 +4,7 @@ const fifo = require('../src/utils/fifo');
 
 test('stock with undocumented units cannot consume a newer receipt as original cost', async () => {
   const connection = {query: async sql => {
+    if(sql.startsWith('SELECT * FROM inventory_cutover'))return [[{id:1,activated_at:null}]];
     if (sql.startsWith('SELECT current_stock')) return [[{current_stock:7}]];
     if (sql.startsWith('SELECT id,quantity_remaining')) return [[{id:1,quantity_remaining:5,unit_cost:100}]];
     assert.fail('Unexpected inventory mutation');

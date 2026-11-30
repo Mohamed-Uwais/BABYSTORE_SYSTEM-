@@ -68,6 +68,7 @@ app.use((req, res, next) => {
 
 // Fail closed for marked test traffic; ordinary application traffic is unchanged.
 app.use(require('./middleware/reviewIsolation').middleware(db));
+app.use(require('./middleware/inventoryOpening')(db));
 
 // Public API (no auth required — for website visitors)
 app.use('/api/public', publicRoutes);

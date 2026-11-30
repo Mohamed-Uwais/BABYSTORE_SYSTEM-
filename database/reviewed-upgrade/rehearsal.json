@@ -2,8 +2,8 @@
   "snapshot_sha256": "6c0d146a01a548cc22273e9eacf0c8a975ba677de2fae839445de3e541e35691",
   "snapshot_tables": 42,
   "databases": {
-    "original": "littora_upgrade_mwxj4f3m_source",
-    "target": "littora_upgrade_mwxj4f3m_target"
+    "original": "littora_upgrade_mx2ubgdh_source",
+    "target": "littora_upgrade_mx2ubgdh_target"
   },
   "files": [
     {
@@ -257,13 +257,18 @@
       "rehearsal": "applied successfully to snapshot reconstruction"
     },
     {
+      "file": "database/migrations/055_inventory_cutover.sql",
+      "sha256": "f52e0a1110797374c94f1409f6bd8a3edf4d80be9a89250591ea5cdeb4f0f687",
+      "rehearsal": "applied successfully to snapshot reconstruction"
+    },
+    {
       "file": "backend/migrations/add_expense_tracking.sql",
-      "sha256": "ea4453604499ba1d8140ea76327fdb8974d2f053b3fdd068bef53b58ff103d8d",
+      "sha256": "e2391ad35747c95f285543b72c8a666a24fe1ff0d7caf96100f24f6a24d54ef6",
       "rehearsal": "reviewed, not applied; existing effects/data or separate staging scope"
     },
     {
       "file": "backend/migrations/split_store_credit_pay_later.sql",
-      "sha256": "a1584be8faf89a25df4c8c74c5694bd913907ba8cdd7c48c5591f48efa4d9b3b",
+      "sha256": "7cc21f489ada0c63c19dd462a57537fe89fd4ac3c977f250bdaa66c78ce22e6f",
       "rehearsal": "reviewed, not applied; existing effects/data or separate staging scope"
     },
     {
@@ -295,7 +300,7 @@
   "baseline_comparisons": [
     {
       "file": "database/babystore_schema.sql",
-      "sha256": "4a1691841ab291edd6bd0bc6cffb65d72517e1dd26044e298b2bea32a30a133f",
+      "sha256": "955d334f3c30773ba38cb04dc65df8fd304a6129647feda5d496ad1adfc1fe26",
       "table_count": 39,
       "differences": [
         {
@@ -1077,7 +1082,7 @@
     },
     {
       "file": "database/full_schema.sql",
-      "sha256": "907890a44f4383ff94e83fa0eecf39f91e09260c6f8831b874a8503e2b08f69c",
+      "sha256": "867a32e6d3caedd6aaccc7e3988e202bbc08c5d1ff5ad0629719d80683476275",
       "table_count": 36,
       "differences": [
         {
@@ -2117,773 +2122,381 @@
     },
     {
       "file": "database/vps_schema_sync.sql",
-      "sha256": "0e24cd3f4cdbb8198101852759d4f4d21055e17e4dc43a958c5f7d6c35c94f82",
-      "table_count": 37,
-      "differences": [
-        {
-          "table": "blog_posts",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "title",
-              "project": "varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "slug",
-              "project": "varchar(220) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(220) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "cover_image_url",
-              "project": "varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "content",
-              "project": "longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "longtext COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "excerpt",
-              "project": "varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "text COLLATE utf8mb4_unicode_ci"
-            },
-            {
-              "column": "meta_description",
-              "project": "varchar(300) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(300) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "brands",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "name",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "slug",
-              "project": "varchar(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "logo_url",
-              "project": "varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "categories",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "name",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "slug",
-              "project": "varchar(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "image_url",
-              "project": "varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "chatbot_conversations",
-          "missing": [],
-          "extra": [
-            "customer_name",
-            "customer_phone",
-            "intent",
-            "cart"
-          ],
-          "changed": [
-            {
-              "column": "channel",
-              "project": "enum('whatsapp','instagram','messenger','simulator','web') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "enum('whatsapp','instagram','messenger','simulator','web') COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "channel_user_id",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "status",
-              "project": "enum('active','ghost_pending','closed') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'active'",
-              "snapshot": "enum('active','ghost_pending','closed') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'active'"
-            },
-            {
-              "column": "owner_takeover",
-              "project": "tinyint(1) DEFAULT '0'",
-              "snapshot": "tinyint(1) NOT NULL DEFAULT '0'"
-            },
-            {
-              "column": "ghost_nudge_count",
-              "project": "tinyint DEFAULT '0'",
-              "snapshot": "int unsigned NOT NULL DEFAULT '0'"
-            }
-          ]
-        },
-        {
-          "table": "chatbot_messages",
-          "missing": [],
-          "extra": [
-            "provider"
-          ],
-          "changed": [
-            {
-              "column": "sender",
-              "project": "enum('customer','bot','owner') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "enum('customer','bot','owner') COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "message_text",
-              "project": "text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
-              "snapshot": "text COLLATE utf8mb4_unicode_ci"
-            },
-            {
-              "column": "message_type",
-              "project": "varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'text'",
-              "snapshot": "varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT 'text'"
-            },
-            {
-              "column": "image_url",
-              "project": "varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "contact_messages",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "id",
-              "project": "int unsigned NOT NULL AUTO_INCREMENT",
-              "snapshot": "int NOT NULL AUTO_INCREMENT"
-            },
-            {
-              "column": "name",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "phone",
-              "project": "varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "email",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "message",
-              "project": "text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "text COLLATE utf8mb4_unicode_ci NOT NULL"
-            }
-          ]
-        },
-        {
-          "table": "couriers",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "code",
-              "project": "varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "name",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "tracking_url_template",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "customer_ledger",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "entry_type",
-              "project": "enum('points_earned','points_redeemed','credit_issued','credit_repaid') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "enum('points_earned','points_redeemed','credit_issued','credit_repaid') COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "reference_type",
-              "project": "varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "notes",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "customers",
-          "missing": [],
-          "extra": [
-            "credit_limit"
-          ],
-          "changed": [
-            {
-              "column": "phone",
-              "project": "varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "full_name",
-              "project": "varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "email",
-              "project": "varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "address",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "city",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "customer_type",
-              "project": "enum('walk_in','loyalty') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'walk_in'",
-              "snapshot": "enum('walk_in','loyalty') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'walk_in'"
-            },
-            {
-              "column": "loyalty_tier",
-              "project": "enum('none','silver','gold','platinum') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'none'",
-              "snapshot": "enum('none','silver','gold','platinum') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'none'"
-            },
-            {
-              "column": "source_channel",
-              "project": "enum('pos','whatsapp','instagram','messenger','website') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pos'",
-              "snapshot": "enum('pos','whatsapp','instagram','messenger','website') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pos'"
-            }
-          ]
-        },
-        {
-          "table": "delivery_zones",
-          "missing": [],
-          "extra": [
-            "per_additional_pack_fee"
-          ],
-          "changed": [
-            {
-              "column": "zone_name",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL"
-            }
-          ]
-        },
-        {
-          "table": "order_deliveries",
-          "missing": [],
-          "extra": [
-            "delivery_status",
-            "settled",
-            "settled_at"
-          ],
-          "changed": [
-            {
-              "column": "tracking_number",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "receiver_name",
-              "project": "varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "receiver_phone",
-              "project": "varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "receiver_address",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "last_status",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "order_payments",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "payment_method",
-              "project": "enum('cash','card','bank_transfer','store_credit','online_gateway') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "enum('cash','card','bank_transfer','store_credit','pay_later','online_gateway','cod') COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "reference_note",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "order_returns",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "reason",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "order_status_history",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "status",
-              "project": "varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "notes",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "orders",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "order_number",
-              "project": "varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "channel",
-              "project": "enum('pos','whatsapp','instagram','messenger','website') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "enum('pos','whatsapp','instagram','messenger','website') COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "status",
-              "project": "enum('pending','confirmed','processing','out_for_delivery','completed','cancelled','refunded','partially_refunded') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending'",
-              "snapshot": "enum('pending','confirmed','processing','packed','shipped','out_for_delivery','delivered','completed','cancelled','refunded','partially_refunded') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending'"
-            },
-            {
-              "column": "fulfillment_type",
-              "project": "enum('pickup','self_delivery','courier_delivery') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pickup'",
-              "snapshot": "enum('pickup','self_delivery','courier_delivery') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pickup'"
-            },
-            {
-              "column": "delivery_address",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "notes",
-              "project": "text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
-              "snapshot": "text COLLATE utf8mb4_unicode_ci"
-            }
-          ]
-        },
-        {
-          "table": "product_images",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "sort_order",
-              "project": "int DEFAULT '0'",
-              "snapshot": "int unsigned NOT NULL DEFAULT '0'"
-            },
-            {
-              "column": "is_primary",
-              "project": "tinyint(1) DEFAULT '0'",
-              "snapshot": "tinyint(1) NOT NULL DEFAULT '0'"
-            }
-          ]
-        },
-        {
-          "table": "product_variants",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "sku",
-              "project": "varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "barcode",
-              "project": "varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "variant_label",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "image_url",
-              "project": "varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "discount_type",
-              "project": "enum('none','percent','amount') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'none'",
-              "snapshot": "enum('none','percent','amount') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'none'"
-            }
-          ]
-        },
-        {
-          "table": "products",
-          "missing": [],
-          "extra": [
-            "show_on_website"
-          ],
-          "changed": [
-            {
-              "column": "name",
-              "project": "varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "slug",
-              "project": "varchar(220) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(220) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "description",
-              "project": "text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
-              "snapshot": "text COLLATE utf8mb4_unicode_ci"
-            }
-          ]
-        },
-        {
-          "table": "promotion_targets",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "target_type",
-              "project": "enum('product','variant','category','brand','all') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "enum('product','variant','category','brand','all') COLLATE utf8mb4_unicode_ci NOT NULL"
-            }
-          ]
-        },
-        {
-          "table": "promotions",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "title",
-              "project": "varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "description",
-              "project": "text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
-              "snapshot": "text COLLATE utf8mb4_unicode_ci"
-            },
-            {
-              "column": "promo_type",
-              "project": "enum('percentage_discount','fixed_discount','buy_x_get_y','bundle_deal','coupon_code','free_delivery') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "enum('percentage_discount','fixed_discount','buy_x_get_y','bundle_deal','coupon_code','free_delivery') COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "coupon_code",
-              "project": "varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "banner_text",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "banner_color",
-              "project": "varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "purchase_orders",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "po_number",
-              "project": "varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "status",
-              "project": "enum('placed','paid','shipped','received','cancelled') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'placed'",
-              "snapshot": "enum('placed','paid','shipped','received','cancelled') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'placed'"
-            }
-          ]
-        },
-        {
-          "table": "stock_batches",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "batch_code",
-              "project": "varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "stock_movements",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "reason",
-              "project": "enum('purchase_received','sale','refund','manual_adjustment','stock_toggle') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "enum('purchase_received','sale','refund','manual_adjustment','stock_toggle') COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "reference_type",
-              "project": "varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "store_settings",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "store_name",
-              "project": "varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'BabyStore'",
-              "snapshot": "varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'LITTORA'"
-            },
-            {
-              "column": "address_line1",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT ''",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT ''"
-            },
-            {
-              "column": "address_line2",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT ''",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT ''"
-            },
-            {
-              "column": "city",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT ''",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT ''"
-            },
-            {
-              "column": "phone",
-              "project": "varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT ''",
-              "snapshot": "varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT ''"
-            },
-            {
-              "column": "email",
-              "project": "varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT ''",
-              "snapshot": "varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT ''"
-            },
-            {
-              "column": "tax_id",
-              "project": "varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT ''",
-              "snapshot": "varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT ''"
-            },
-            {
-              "column": "currency_symbol",
-              "project": "varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Rs.'",
-              "snapshot": "varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Rs.'"
-            },
-            {
-              "column": "receipt_footer",
-              "project": "text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
-              "snapshot": "text COLLATE utf8mb4_unicode_ci"
-            },
-            {
-              "column": "logo_url",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT ''",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT ''"
-            }
-          ]
-        },
-        {
-          "table": "suppliers",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "name",
-              "project": "varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "contact_person",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "phone",
-              "project": "varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "email",
-              "project": "varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "address",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            },
-            {
-              "column": "notes",
-              "project": "text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
-              "snapshot": "text COLLATE utf8mb4_unicode_ci"
-            }
-          ]
-        },
-        {
-          "table": "tags",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "name",
-              "project": "varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "slug",
-              "project": "varchar(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL"
-            }
-          ]
-        },
-        {
-          "table": "user_permissions",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "permission",
-              "project": "varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL"
-            }
-          ]
-        },
-        {
-          "table": "users",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "full_name",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "username",
-              "project": "varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "password_hash",
-              "project": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL"
-            },
-            {
-              "column": "role",
-              "project": "enum('owner','cashier') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'cashier'",
-              "snapshot": "enum('owner','cashier') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'cashier'"
-            },
-            {
-              "column": "phone",
-              "project": "varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "variant_price_tiers",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "label",
-              "project": "varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL",
-              "snapshot": "varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL"
-            }
-          ]
-        },
-        {
-          "table": "website_content",
-          "missing": [],
-          "extra": [],
-          "changed": [
-            {
-              "column": "section_key",
-              "project": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL",
-              "snapshot": "varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL"
-            }
-          ]
-        }
-      ],
+      "sha256": "264734329a498e41650b460aa9e9c589fcd4439eb20cb591954ffc8ba6cb8ed2",
+      "table_count": 0,
+      "differences": [],
       "extra_snapshot_tables": [
+        "blog_posts",
+        "brands",
+        "categories",
+        "chatbot_conversations",
+        "chatbot_messages",
         "checkout_requests",
+        "contact_messages",
+        "couriers",
+        "customer_ledger",
+        "customers",
+        "delivery_weight_tiers",
+        "delivery_zones",
         "expense_categories",
         "expenses",
         "google_reviews",
-        "quotations"
+        "message_routing_log",
+        "order_deliveries",
+        "order_items",
+        "order_payments",
+        "order_returns",
+        "order_status_history",
+        "orders",
+        "product_images",
+        "product_tags",
+        "product_variants",
+        "products",
+        "promotion_bundle_items",
+        "promotion_targets",
+        "promotion_usage",
+        "promotions",
+        "purchase_order_items",
+        "purchase_orders",
+        "quotations",
+        "stock_batches",
+        "stock_movements",
+        "store_settings",
+        "suppliers",
+        "tags",
+        "user_permissions",
+        "users",
+        "variant_price_tiers",
+        "website_content"
       ],
       "semantic_differences": {
         "columns": {
           "missing": [],
           "extra": [
+            {
+              "t": "blog_posts",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "blog_posts",
+              "c": "title",
+              "type": "varchar(200)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "blog_posts",
+              "c": "excerpt",
+              "type": "text",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "blog_posts",
+              "c": "slug",
+              "type": "varchar(220)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "blog_posts",
+              "c": "cover_image_url",
+              "type": "varchar(500)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "blog_posts",
+              "c": "content",
+              "type": "longtext",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "blog_posts",
+              "c": "meta_description",
+              "type": "varchar(300)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "blog_posts",
+              "c": "is_published",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "blog_posts",
+              "c": "published_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "blog_posts",
+              "c": "created_by",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "blog_posts",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "blog_posts",
+              "c": "updated_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+              "collation": null
+            },
+            {
+              "t": "brands",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "brands",
+              "c": "name",
+              "type": "varchar(100)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "brands",
+              "c": "slug",
+              "type": "varchar(120)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "brands",
+              "c": "logo_url",
+              "type": "varchar(500)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "brands",
+              "c": "is_active",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "1",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "brands",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "categories",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "categories",
+              "c": "name",
+              "type": "varchar(100)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "categories",
+              "c": "slug",
+              "type": "varchar(120)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "categories",
+              "c": "parent_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "categories",
+              "c": "image_url",
+              "type": "varchar(500)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "categories",
+              "c": "is_active",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "1",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "categories",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "customer_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "channel",
+              "type": "enum('whatsapp','instagram','messenger','simulator','web')",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "channel_user_id",
+              "type": "varchar(100)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "status",
+              "type": "enum('active','ghost_pending','closed')",
+              "nullable": "NO",
+              "def": "active",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "last_message_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "ghost_nudge_sent_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "confusion_count",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "owner_takeover",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "ghost_nudge_count",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
             {
               "t": "chatbot_conversations",
               "c": "customer_name",
@@ -2922,12 +2535,102 @@
             },
             {
               "t": "chatbot_messages",
+              "c": "id",
+              "type": "bigint unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "chatbot_messages",
+              "c": "conversation_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "chatbot_messages",
+              "c": "sender",
+              "type": "enum('customer','bot','owner')",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "chatbot_messages",
+              "c": "message_text",
+              "type": "text",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "chatbot_messages",
+              "c": "image_url",
+              "type": "varchar(500)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "chatbot_messages",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "chatbot_messages",
+              "c": "message_type",
+              "type": "varchar(20)",
+              "nullable": "YES",
+              "def": "text",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "chatbot_messages",
               "c": "provider",
               "type": "varchar(20)",
               "nullable": "YES",
               "def": null,
               "extra": "",
               "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "chatbot_messages",
+              "c": "handled_by",
+              "type": "enum('pattern_matcher','gemini','claude','fallback','owner')",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "chatbot_messages",
+              "c": "intent",
+              "type": "varchar(50)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "chatbot_messages",
+              "c": "response_time_ms",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
             },
             {
               "t": "checkout_requests",
@@ -2966,6 +2669,330 @@
               "collation": null
             },
             {
+              "t": "contact_messages",
+              "c": "id",
+              "type": "int",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "contact_messages",
+              "c": "name",
+              "type": "varchar(100)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "contact_messages",
+              "c": "phone",
+              "type": "varchar(20)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "contact_messages",
+              "c": "email",
+              "type": "varchar(100)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "contact_messages",
+              "c": "message",
+              "type": "text",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "contact_messages",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "contact_messages",
+              "c": "is_read",
+              "type": "tinyint(1)",
+              "nullable": "YES",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "couriers",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "couriers",
+              "c": "code",
+              "type": "varchar(30)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "couriers",
+              "c": "name",
+              "type": "varchar(100)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "couriers",
+              "c": "has_api",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "couriers",
+              "c": "tracking_url_template",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "couriers",
+              "c": "is_active",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "1",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "customer_ledger",
+              "c": "id",
+              "type": "bigint unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "customer_ledger",
+              "c": "customer_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "customer_ledger",
+              "c": "entry_type",
+              "type": "enum('points_earned','points_redeemed','credit_issued','credit_repaid')",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "customer_ledger",
+              "c": "points_delta",
+              "type": "int",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "customer_ledger",
+              "c": "credit_delta",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "customer_ledger",
+              "c": "reference_type",
+              "type": "varchar(30)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "customer_ledger",
+              "c": "reference_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "customer_ledger",
+              "c": "notes",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "customer_ledger",
+              "c": "created_by",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "customer_ledger",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "customers",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "customers",
+              "c": "phone",
+              "type": "varchar(20)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "customers",
+              "c": "full_name",
+              "type": "varchar(150)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "customers",
+              "c": "email",
+              "type": "varchar(150)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "customers",
+              "c": "address",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "customers",
+              "c": "city",
+              "type": "varchar(100)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "customers",
+              "c": "customer_type",
+              "type": "enum('walk_in','loyalty')",
+              "nullable": "NO",
+              "def": "walk_in",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "customers",
+              "c": "loyalty_tier",
+              "type": "enum('none','silver','gold','platinum')",
+              "nullable": "NO",
+              "def": "none",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "customers",
+              "c": "loyalty_points_balance",
+              "type": "int",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "customers",
+              "c": "credit_balance",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "customers",
+              "c": "source_channel",
+              "type": "enum('pos','whatsapp','instagram','messenger','website')",
+              "nullable": "NO",
+              "def": "pos",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "customers",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "customers",
+              "c": "updated_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+              "collation": null
+            },
+            {
               "t": "customers",
               "c": "credit_limit",
               "type": "decimal(10,2)",
@@ -2975,11 +3002,83 @@
               "collation": null
             },
             {
+              "t": "delivery_weight_tiers",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "delivery_weight_tiers",
+              "c": "min_weight_grams",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "delivery_weight_tiers",
+              "c": "max_weight_grams",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "delivery_weight_tiers",
+              "c": "surcharge",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "delivery_zones",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "delivery_zones",
+              "c": "zone_name",
+              "type": "varchar(100)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "delivery_zones",
+              "c": "base_fee",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
               "t": "delivery_zones",
               "c": "per_additional_pack_fee",
               "type": "decimal(10,2)",
               "nullable": "NO",
               "def": "100.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "delivery_zones",
+              "c": "is_active",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "1",
               "extra": "",
               "collation": null
             },
@@ -3200,6 +3299,168 @@
               "collation": null
             },
             {
+              "t": "message_routing_log",
+              "c": "id",
+              "type": "bigint unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "message_routing_log",
+              "c": "conversation_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "message_routing_log",
+              "c": "message_text",
+              "type": "text",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_0900_ai_ci"
+            },
+            {
+              "t": "message_routing_log",
+              "c": "handled_by",
+              "type": "enum('pattern_matcher','gemini','claude','fallback')",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_0900_ai_ci"
+            },
+            {
+              "t": "message_routing_log",
+              "c": "intent",
+              "type": "varchar(50)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_0900_ai_ci"
+            },
+            {
+              "t": "message_routing_log",
+              "c": "response_time_ms",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "message_routing_log",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "order_deliveries",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "order_deliveries",
+              "c": "order_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_deliveries",
+              "c": "courier_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_deliveries",
+              "c": "tracking_number",
+              "type": "varchar(100)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "order_deliveries",
+              "c": "receiver_name",
+              "type": "varchar(150)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "order_deliveries",
+              "c": "receiver_phone",
+              "type": "varchar(20)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "order_deliveries",
+              "c": "receiver_address",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "order_deliveries",
+              "c": "last_status",
+              "type": "varchar(100)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "order_deliveries",
+              "c": "last_status_checked_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_deliveries",
+              "c": "label_printed",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_deliveries",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
               "t": "order_deliveries",
               "c": "delivery_status",
               "type": "varchar(50)",
@@ -3227,12 +3488,1245 @@
               "collation": null
             },
             {
+              "t": "order_items",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "order_items",
+              "c": "order_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_items",
+              "c": "variant_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_items",
+              "c": "quantity",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_items",
+              "c": "unit_price",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_items",
+              "c": "discount_amount",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_items",
+              "c": "cost_price_snapshot",
+              "type": "decimal(10,2)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_items",
+              "c": "line_total",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_payments",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "order_payments",
+              "c": "order_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_payments",
+              "c": "payment_method",
+              "type": "enum('cash','card','bank_transfer','store_credit','pay_later','online_gateway','cod')",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "order_payments",
+              "c": "amount",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_payments",
+              "c": "reference_note",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "order_payments",
+              "c": "paid_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "order_returns",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "order_returns",
+              "c": "order_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_returns",
+              "c": "order_item_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_returns",
+              "c": "quantity",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_returns",
+              "c": "reason",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "order_returns",
+              "c": "refund_amount",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_returns",
+              "c": "restock",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "1",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_returns",
+              "c": "processed_by",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_returns",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "order_status_history",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "order_status_history",
+              "c": "order_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_status_history",
+              "c": "status",
+              "type": "varchar(50)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "order_status_history",
+              "c": "changed_by",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "order_status_history",
+              "c": "notes",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "order_status_history",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "orders",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "orders",
+              "c": "order_number",
+              "type": "varchar(30)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "orders",
+              "c": "channel",
+              "type": "enum('pos','whatsapp','instagram','messenger','website')",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "orders",
+              "c": "customer_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "orders",
+              "c": "cashier_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "orders",
+              "c": "status",
+              "type": "enum('pending','confirmed','processing','packed','shipped','out_for_delivery','delivered','completed','cancelled','refunded','partially_refunded')",
+              "nullable": "NO",
+              "def": "pending",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "orders",
+              "c": "subtotal",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "orders",
+              "c": "discount_total",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "orders",
+              "c": "delivery_fee",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "orders",
+              "c": "grand_total",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "orders",
+              "c": "fulfillment_type",
+              "type": "enum('pickup','self_delivery','courier_delivery')",
+              "nullable": "NO",
+              "def": "pickup",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "orders",
+              "c": "delivery_address",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "orders",
+              "c": "delivery_zone_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "orders",
+              "c": "notes",
+              "type": "text",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "orders",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "orders",
+              "c": "updated_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+              "collation": null
+            },
+            {
+              "t": "orders",
+              "c": "payment_slip_url",
+              "type": "varchar(500)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "product_images",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "product_images",
+              "c": "product_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_images",
+              "c": "variant_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_images",
+              "c": "image_url",
+              "type": "varchar(500)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "product_images",
+              "c": "sort_order",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_images",
+              "c": "is_primary",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_images",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "product_tags",
+              "c": "product_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_tags",
+              "c": "tag_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "product_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "sku",
+              "type": "varchar(50)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "product_variants",
+              "c": "barcode",
+              "type": "varchar(50)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "product_variants",
+              "c": "variant_label",
+              "type": "varchar(100)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "product_variants",
+              "c": "image_url",
+              "type": "varchar(500)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "product_variants",
+              "c": "cost_price",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "wholesale_price",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "retail_price",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "mrp",
+              "type": "decimal(10,2)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "discount_type",
+              "type": "enum('none','percent','amount')",
+              "nullable": "NO",
+              "def": "none",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "product_variants",
+              "c": "discount_value",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": "0.00",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "current_stock",
+              "type": "int",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "low_stock_threshold",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "reorder_suggestion_qty",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "weight_grams",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "is_active",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "1",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "product_variants",
+              "c": "updated_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+              "collation": null
+            },
+            {
+              "t": "products",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "products",
+              "c": "category_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "products",
+              "c": "brand_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "products",
+              "c": "name",
+              "type": "varchar(200)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "products",
+              "c": "slug",
+              "type": "varchar(220)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "products",
+              "c": "description",
+              "type": "text",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "products",
+              "c": "low_stock_threshold",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": "5",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "products",
+              "c": "is_active",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "1",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "products",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "products",
+              "c": "updated_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+              "collation": null
+            },
+            {
               "t": "products",
               "c": "show_on_website",
               "type": "tinyint(1)",
               "nullable": "NO",
               "def": "1",
               "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotion_bundle_items",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "promotion_bundle_items",
+              "c": "promotion_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotion_bundle_items",
+              "c": "variant_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotion_bundle_items",
+              "c": "quantity",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": "1",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotion_targets",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "promotion_targets",
+              "c": "promotion_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotion_targets",
+              "c": "target_type",
+              "type": "enum('product','variant','category','brand','all')",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "promotion_targets",
+              "c": "target_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotion_usage",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "promotion_usage",
+              "c": "promotion_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotion_usage",
+              "c": "customer_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotion_usage",
+              "c": "order_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotion_usage",
+              "c": "discount_applied",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotion_usage",
+              "c": "used_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "title",
+              "type": "varchar(200)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "promotions",
+              "c": "description",
+              "type": "text",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "promotions",
+              "c": "promo_type",
+              "type": "enum('percentage_discount','fixed_discount','buy_x_get_y','bundle_deal','coupon_code','free_delivery')",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "promotions",
+              "c": "coupon_code",
+              "type": "varchar(50)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "promotions",
+              "c": "max_uses",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "times_used",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "discount_value",
+              "type": "decimal(10,2)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "buy_quantity",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "get_quantity",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "bundle_price",
+              "type": "decimal(10,2)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "min_order_amount",
+              "type": "decimal(10,2)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "starts_at",
+              "type": "timestamp",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "ends_at",
+              "type": "timestamp",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "is_active",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "1",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "banner_text",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "promotions",
+              "c": "banner_color",
+              "type": "varchar(20)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "promotions",
+              "c": "show_on_homepage",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "0",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "created_by",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "promotions",
+              "c": "updated_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+              "collation": null
+            },
+            {
+              "t": "purchase_order_items",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "purchase_order_items",
+              "c": "purchase_order_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_order_items",
+              "c": "variant_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_order_items",
+              "c": "quantity",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_order_items",
+              "c": "unit_cost_price",
+              "type": "decimal(10,2)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_order_items",
+              "c": "transport_share",
+              "type": "decimal(10,2)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_order_items",
+              "c": "landed_unit_cost",
+              "type": "decimal(10,2)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_orders",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "purchase_orders",
+              "c": "po_number",
+              "type": "varchar(30)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "purchase_orders",
+              "c": "supplier_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_orders",
+              "c": "status",
+              "type": "enum('placed','paid','shipped','received','cancelled')",
+              "nullable": "NO",
+              "def": "placed",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "purchase_orders",
+              "c": "transport_charge",
+              "type": "decimal(10,2)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_orders",
+              "c": "created_by",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_orders",
+              "c": "paid_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_orders",
+              "c": "shipped_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_orders",
+              "c": "received_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "purchase_orders",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "purchase_orders",
+              "c": "updated_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
               "collation": null
             },
             {
@@ -3369,209 +4863,759 @@
               "def": "CURRENT_TIMESTAMP",
               "extra": "DEFAULT_GENERATED",
               "collation": null
+            },
+            {
+              "t": "stock_batches",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "stock_batches",
+              "c": "variant_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "stock_batches",
+              "c": "purchase_order_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "stock_batches",
+              "c": "batch_code",
+              "type": "varchar(50)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "stock_batches",
+              "c": "quantity_received",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "stock_batches",
+              "c": "quantity_remaining",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "stock_batches",
+              "c": "unit_cost",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "stock_batches",
+              "c": "received_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "stock_movements",
+              "c": "id",
+              "type": "bigint unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "stock_movements",
+              "c": "variant_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "stock_movements",
+              "c": "change_qty",
+              "type": "int",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "stock_movements",
+              "c": "reason",
+              "type": "enum('purchase_received','sale','refund','manual_adjustment','stock_toggle')",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "stock_movements",
+              "c": "reference_type",
+              "type": "varchar(30)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "stock_movements",
+              "c": "reference_id",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "stock_movements",
+              "c": "created_by",
+              "type": "int unsigned",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "stock_movements",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "store_settings",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": "1",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "store_settings",
+              "c": "store_name",
+              "type": "varchar(150)",
+              "nullable": "NO",
+              "def": "LITTORA",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "store_settings",
+              "c": "address_line1",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": "",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "store_settings",
+              "c": "address_line2",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": "",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "store_settings",
+              "c": "city",
+              "type": "varchar(100)",
+              "nullable": "YES",
+              "def": "",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "store_settings",
+              "c": "phone",
+              "type": "varchar(20)",
+              "nullable": "YES",
+              "def": "",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "store_settings",
+              "c": "email",
+              "type": "varchar(150)",
+              "nullable": "YES",
+              "def": "",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "store_settings",
+              "c": "tax_id",
+              "type": "varchar(50)",
+              "nullable": "YES",
+              "def": "",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "store_settings",
+              "c": "currency_symbol",
+              "type": "varchar(10)",
+              "nullable": "NO",
+              "def": "Rs.",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "store_settings",
+              "c": "receipt_footer",
+              "type": "text",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "store_settings",
+              "c": "logo_url",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": "",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "store_settings",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "store_settings",
+              "c": "updated_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+              "collation": null
+            },
+            {
+              "t": "suppliers",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "suppliers",
+              "c": "name",
+              "type": "varchar(150)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "suppliers",
+              "c": "contact_person",
+              "type": "varchar(100)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "suppliers",
+              "c": "phone",
+              "type": "varchar(20)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "suppliers",
+              "c": "email",
+              "type": "varchar(150)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "suppliers",
+              "c": "address",
+              "type": "varchar(255)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "suppliers",
+              "c": "notes",
+              "type": "text",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "suppliers",
+              "c": "is_active",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "1",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "suppliers",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "tags",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "tags",
+              "c": "name",
+              "type": "varchar(50)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "tags",
+              "c": "slug",
+              "type": "varchar(60)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "user_permissions",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "user_permissions",
+              "c": "user_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "user_permissions",
+              "c": "permission",
+              "type": "varchar(50)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "users",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "users",
+              "c": "full_name",
+              "type": "varchar(100)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "users",
+              "c": "username",
+              "type": "varchar(50)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "users",
+              "c": "password_hash",
+              "type": "varchar(255)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "users",
+              "c": "role",
+              "type": "enum('owner','cashier')",
+              "nullable": "NO",
+              "def": "cashier",
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "users",
+              "c": "phone",
+              "type": "varchar(20)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "users",
+              "c": "is_active",
+              "type": "tinyint(1)",
+              "nullable": "NO",
+              "def": "1",
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "users",
+              "c": "created_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED",
+              "collation": null
+            },
+            {
+              "t": "users",
+              "c": "updated_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+              "collation": null
+            },
+            {
+              "t": "variant_price_tiers",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "variant_price_tiers",
+              "c": "variant_id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "variant_price_tiers",
+              "c": "min_quantity",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "variant_price_tiers",
+              "c": "tier_price",
+              "type": "decimal(10,2)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "variant_price_tiers",
+              "c": "label",
+              "type": "varchar(50)",
+              "nullable": "YES",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "website_content",
+              "c": "id",
+              "type": "int unsigned",
+              "nullable": "NO",
+              "def": null,
+              "extra": "auto_increment",
+              "collation": null
+            },
+            {
+              "t": "website_content",
+              "c": "section_key",
+              "type": "varchar(100)",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": "utf8mb4_unicode_ci"
+            },
+            {
+              "t": "website_content",
+              "c": "content",
+              "type": "json",
+              "nullable": "NO",
+              "def": null,
+              "extra": "",
+              "collation": null
+            },
+            {
+              "t": "website_content",
+              "c": "updated_at",
+              "type": "timestamp",
+              "nullable": "YES",
+              "def": "CURRENT_TIMESTAMP",
+              "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+              "collation": null
             }
           ],
-          "changed": [
-            {
-              "key": "blog_posts.excerpt",
-              "project": {
-                "t": "blog_posts",
-                "c": "excerpt",
-                "type": "varchar(500)",
-                "nullable": "YES",
-                "def": null,
-                "extra": "",
-                "collation": "utf8mb4_unicode_ci"
-              },
-              "snapshot": {
-                "t": "blog_posts",
-                "c": "excerpt",
-                "type": "text",
-                "nullable": "YES",
-                "def": null,
-                "extra": "",
-                "collation": "utf8mb4_unicode_ci"
-              }
-            },
-            {
-              "key": "chatbot_conversations.owner_takeover",
-              "project": {
-                "t": "chatbot_conversations",
-                "c": "owner_takeover",
-                "type": "tinyint(1)",
-                "nullable": "YES",
-                "def": "0",
-                "extra": "",
-                "collation": null
-              },
-              "snapshot": {
-                "t": "chatbot_conversations",
-                "c": "owner_takeover",
-                "type": "tinyint(1)",
-                "nullable": "NO",
-                "def": "0",
-                "extra": "",
-                "collation": null
-              }
-            },
-            {
-              "key": "chatbot_conversations.ghost_nudge_count",
-              "project": {
-                "t": "chatbot_conversations",
-                "c": "ghost_nudge_count",
-                "type": "tinyint",
-                "nullable": "YES",
-                "def": "0",
-                "extra": "",
-                "collation": null
-              },
-              "snapshot": {
-                "t": "chatbot_conversations",
-                "c": "ghost_nudge_count",
-                "type": "int unsigned",
-                "nullable": "NO",
-                "def": "0",
-                "extra": "",
-                "collation": null
-              }
-            },
-            {
-              "key": "contact_messages.id",
-              "project": {
-                "t": "contact_messages",
-                "c": "id",
-                "type": "int unsigned",
-                "nullable": "NO",
-                "def": null,
-                "extra": "auto_increment",
-                "collation": null
-              },
-              "snapshot": {
-                "t": "contact_messages",
-                "c": "id",
-                "type": "int",
-                "nullable": "NO",
-                "def": null,
-                "extra": "auto_increment",
-                "collation": null
-              }
-            },
-            {
-              "key": "order_payments.payment_method",
-              "project": {
-                "t": "order_payments",
-                "c": "payment_method",
-                "type": "enum('cash','card','bank_transfer','store_credit','online_gateway')",
-                "nullable": "NO",
-                "def": null,
-                "extra": "",
-                "collation": "utf8mb4_unicode_ci"
-              },
-              "snapshot": {
-                "t": "order_payments",
-                "c": "payment_method",
-                "type": "enum('cash','card','bank_transfer','store_credit','pay_later','online_gateway','cod')",
-                "nullable": "NO",
-                "def": null,
-                "extra": "",
-                "collation": "utf8mb4_unicode_ci"
-              }
-            },
-            {
-              "key": "orders.status",
-              "project": {
-                "t": "orders",
-                "c": "status",
-                "type": "enum('pending','confirmed','processing','out_for_delivery','completed','cancelled','refunded','partially_refunded')",
-                "nullable": "NO",
-                "def": "pending",
-                "extra": "",
-                "collation": "utf8mb4_unicode_ci"
-              },
-              "snapshot": {
-                "t": "orders",
-                "c": "status",
-                "type": "enum('pending','confirmed','processing','packed','shipped','out_for_delivery','delivered','completed','cancelled','refunded','partially_refunded')",
-                "nullable": "NO",
-                "def": "pending",
-                "extra": "",
-                "collation": "utf8mb4_unicode_ci"
-              }
-            },
-            {
-              "key": "product_images.sort_order",
-              "project": {
-                "t": "product_images",
-                "c": "sort_order",
-                "type": "int",
-                "nullable": "YES",
-                "def": "0",
-                "extra": "",
-                "collation": null
-              },
-              "snapshot": {
-                "t": "product_images",
-                "c": "sort_order",
-                "type": "int unsigned",
-                "nullable": "NO",
-                "def": "0",
-                "extra": "",
-                "collation": null
-              }
-            },
-            {
-              "key": "product_images.is_primary",
-              "project": {
-                "t": "product_images",
-                "c": "is_primary",
-                "type": "tinyint(1)",
-                "nullable": "YES",
-                "def": "0",
-                "extra": "",
-                "collation": null
-              },
-              "snapshot": {
-                "t": "product_images",
-                "c": "is_primary",
-                "type": "tinyint(1)",
-                "nullable": "NO",
-                "def": "0",
-                "extra": "",
-                "collation": null
-              }
-            },
-            {
-              "key": "store_settings.store_name",
-              "project": {
-                "t": "store_settings",
-                "c": "store_name",
-                "type": "varchar(150)",
-                "nullable": "NO",
-                "def": "BabyStore",
-                "extra": "",
-                "collation": "utf8mb4_unicode_ci"
-              },
-              "snapshot": {
-                "t": "store_settings",
-                "c": "store_name",
-                "type": "varchar(150)",
-                "nullable": "NO",
-                "def": "LITTORA",
-                "extra": "",
-                "collation": "utf8mb4_unicode_ci"
-              }
-            }
-          ]
+          "changed": []
         },
         "indexes": {
           "missing": [],
           "extra": [
+            {
+              "t": "blog_posts",
+              "n": "created_by",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "created_by"
+            },
+            {
+              "t": "blog_posts",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "blog_posts",
+              "n": "slug",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "slug"
+            },
+            {
+              "t": "brands",
+              "n": "name",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "name"
+            },
+            {
+              "t": "brands",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "brands",
+              "n": "slug",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "slug"
+            },
+            {
+              "t": "categories",
+              "n": "parent_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "parent_id"
+            },
+            {
+              "t": "categories",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "categories",
+              "n": "slug",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "slug"
+            },
+            {
+              "t": "chatbot_conversations",
+              "n": "customer_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "customer_id"
+            },
+            {
+              "t": "chatbot_conversations",
+              "n": "idx_conversations_status",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "status"
+            },
+            {
+              "t": "chatbot_conversations",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "chatbot_conversations",
+              "n": "uq_channel_user",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "channel,channel_user_id"
+            },
+            {
+              "t": "chatbot_messages",
+              "n": "idx_messages_conversation",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "conversation_id,created_at"
+            },
+            {
+              "t": "chatbot_messages",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
             {
               "t": "checkout_requests",
               "n": "PRIMARY",
               "non_unique": 0,
               "type": "BTREE",
               "cols": "request_key"
+            },
+            {
+              "t": "contact_messages",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "couriers",
+              "n": "code",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "code"
+            },
+            {
+              "t": "couriers",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "customer_ledger",
+              "n": "created_by",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "created_by"
+            },
+            {
+              "t": "customer_ledger",
+              "n": "idx_ledger_customer",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "customer_id,created_at"
+            },
+            {
+              "t": "customer_ledger",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "customers",
+              "n": "idx_customers_phone",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "phone"
+            },
+            {
+              "t": "customers",
+              "n": "phone",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "phone"
+            },
+            {
+              "t": "customers",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "delivery_weight_tiers",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "delivery_zones",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
             },
             {
               "t": "expense_categories",
@@ -3623,6 +5667,426 @@
               "cols": "id"
             },
             {
+              "t": "message_routing_log",
+              "n": "conversation_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "conversation_id"
+            },
+            {
+              "t": "message_routing_log",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "order_deliveries",
+              "n": "courier_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "courier_id"
+            },
+            {
+              "t": "order_deliveries",
+              "n": "order_id",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "order_id"
+            },
+            {
+              "t": "order_deliveries",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "order_items",
+              "n": "order_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "order_id"
+            },
+            {
+              "t": "order_items",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "order_items",
+              "n": "variant_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "variant_id"
+            },
+            {
+              "t": "order_payments",
+              "n": "order_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "order_id"
+            },
+            {
+              "t": "order_payments",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "order_returns",
+              "n": "order_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "order_id"
+            },
+            {
+              "t": "order_returns",
+              "n": "order_item_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "order_item_id"
+            },
+            {
+              "t": "order_returns",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "order_returns",
+              "n": "processed_by",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "processed_by"
+            },
+            {
+              "t": "order_status_history",
+              "n": "changed_by",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "changed_by"
+            },
+            {
+              "t": "order_status_history",
+              "n": "order_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "order_id"
+            },
+            {
+              "t": "order_status_history",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "orders",
+              "n": "cashier_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "cashier_id"
+            },
+            {
+              "t": "orders",
+              "n": "customer_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "customer_id"
+            },
+            {
+              "t": "orders",
+              "n": "delivery_zone_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "delivery_zone_id"
+            },
+            {
+              "t": "orders",
+              "n": "idx_orders_channel",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "channel,created_at"
+            },
+            {
+              "t": "orders",
+              "n": "idx_orders_status",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "status"
+            },
+            {
+              "t": "orders",
+              "n": "order_number",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "order_number"
+            },
+            {
+              "t": "orders",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "product_images",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "product_images",
+              "n": "product_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "product_id"
+            },
+            {
+              "t": "product_images",
+              "n": "variant_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "variant_id"
+            },
+            {
+              "t": "product_tags",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "product_id,tag_id"
+            },
+            {
+              "t": "product_tags",
+              "n": "tag_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "tag_id"
+            },
+            {
+              "t": "product_variants",
+              "n": "barcode",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "barcode"
+            },
+            {
+              "t": "product_variants",
+              "n": "idx_variant_barcode",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "barcode"
+            },
+            {
+              "t": "product_variants",
+              "n": "idx_variant_stock",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "current_stock"
+            },
+            {
+              "t": "product_variants",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "product_variants",
+              "n": "product_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "product_id"
+            },
+            {
+              "t": "product_variants",
+              "n": "sku",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "sku"
+            },
+            {
+              "t": "products",
+              "n": "brand_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "brand_id"
+            },
+            {
+              "t": "products",
+              "n": "category_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "category_id"
+            },
+            {
+              "t": "products",
+              "n": "ft_products_search",
+              "non_unique": 1,
+              "type": "FULLTEXT",
+              "cols": "name,description"
+            },
+            {
+              "t": "products",
+              "n": "idx_products_name",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "name"
+            },
+            {
+              "t": "products",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "products",
+              "n": "slug",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "slug"
+            },
+            {
+              "t": "promotion_bundle_items",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "promotion_bundle_items",
+              "n": "promotion_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "promotion_id"
+            },
+            {
+              "t": "promotion_bundle_items",
+              "n": "variant_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "variant_id"
+            },
+            {
+              "t": "promotion_targets",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "promotion_targets",
+              "n": "promotion_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "promotion_id"
+            },
+            {
+              "t": "promotion_usage",
+              "n": "customer_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "customer_id"
+            },
+            {
+              "t": "promotion_usage",
+              "n": "order_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "order_id"
+            },
+            {
+              "t": "promotion_usage",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "promotion_usage",
+              "n": "promotion_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "promotion_id"
+            },
+            {
+              "t": "promotions",
+              "n": "coupon_code",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "coupon_code"
+            },
+            {
+              "t": "promotions",
+              "n": "created_by",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "created_by"
+            },
+            {
+              "t": "promotions",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "purchase_order_items",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "purchase_order_items",
+              "n": "purchase_order_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "purchase_order_id"
+            },
+            {
+              "t": "purchase_order_items",
+              "n": "variant_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "variant_id"
+            },
+            {
+              "t": "purchase_orders",
+              "n": "created_by",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "created_by"
+            },
+            {
+              "t": "purchase_orders",
+              "n": "po_number",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "po_number"
+            },
+            {
+              "t": "purchase_orders",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "purchase_orders",
+              "n": "supplier_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "supplier_id"
+            },
+            {
               "t": "quotations",
               "n": "created_by",
               "non_unique": 1,
@@ -3656,6 +6120,139 @@
               "non_unique": 0,
               "type": "BTREE",
               "cols": "quotation_number"
+            },
+            {
+              "t": "stock_batches",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "stock_batches",
+              "n": "purchase_order_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "purchase_order_id"
+            },
+            {
+              "t": "stock_batches",
+              "n": "variant_id",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "variant_id"
+            },
+            {
+              "t": "stock_movements",
+              "n": "created_by",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "created_by"
+            },
+            {
+              "t": "stock_movements",
+              "n": "idx_stock_movements_variant",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "variant_id,created_at"
+            },
+            {
+              "t": "stock_movements",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "store_settings",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "suppliers",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "tags",
+              "n": "name",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "name"
+            },
+            {
+              "t": "tags",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "tags",
+              "n": "slug",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "slug"
+            },
+            {
+              "t": "user_permissions",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "user_permissions",
+              "n": "uq_user_permission",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "user_id,permission"
+            },
+            {
+              "t": "users",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "users",
+              "n": "username",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "username"
+            },
+            {
+              "t": "variant_price_tiers",
+              "n": "idx_tier_variant",
+              "non_unique": 1,
+              "type": "BTREE",
+              "cols": "variant_id,min_quantity"
+            },
+            {
+              "t": "variant_price_tiers",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "website_content",
+              "n": "PRIMARY",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "id"
+            },
+            {
+              "t": "website_content",
+              "n": "section_key",
+              "non_unique": 0,
+              "type": "BTREE",
+              "cols": "section_key"
             }
           ],
           "changed": []
@@ -3663,6 +6260,54 @@
         "foreign_keys": {
           "missing": [],
           "extra": [
+            {
+              "t": "blog_posts",
+              "c": "created_by",
+              "rt": "users",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "categories",
+              "c": "parent_id",
+              "rt": "categories",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "SET NULL"
+            },
+            {
+              "t": "chatbot_conversations",
+              "c": "customer_id",
+              "rt": "customers",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "chatbot_messages",
+              "c": "conversation_id",
+              "rt": "chatbot_conversations",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "customer_ledger",
+              "c": "created_by",
+              "rt": "users",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "customer_ledger",
+              "c": "customer_id",
+              "rt": "customers",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
             {
               "t": "expenses",
               "c": "category_id",
@@ -3675,6 +6320,262 @@
               "t": "expenses",
               "c": "created_by",
               "rt": "users",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "message_routing_log",
+              "c": "conversation_id",
+              "rt": "chatbot_conversations",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "order_deliveries",
+              "c": "courier_id",
+              "rt": "couriers",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "order_deliveries",
+              "c": "order_id",
+              "rt": "orders",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "order_items",
+              "c": "order_id",
+              "rt": "orders",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "order_items",
+              "c": "variant_id",
+              "rt": "product_variants",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "order_payments",
+              "c": "order_id",
+              "rt": "orders",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "order_returns",
+              "c": "order_id",
+              "rt": "orders",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "order_returns",
+              "c": "order_item_id",
+              "rt": "order_items",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "order_returns",
+              "c": "processed_by",
+              "rt": "users",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "order_status_history",
+              "c": "changed_by",
+              "rt": "users",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "order_status_history",
+              "c": "order_id",
+              "rt": "orders",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "orders",
+              "c": "cashier_id",
+              "rt": "users",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "orders",
+              "c": "customer_id",
+              "rt": "customers",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "orders",
+              "c": "delivery_zone_id",
+              "rt": "delivery_zones",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "product_images",
+              "c": "product_id",
+              "rt": "products",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "product_images",
+              "c": "variant_id",
+              "rt": "product_variants",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "SET NULL"
+            },
+            {
+              "t": "product_tags",
+              "c": "product_id",
+              "rt": "products",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "product_tags",
+              "c": "tag_id",
+              "rt": "tags",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "product_variants",
+              "c": "product_id",
+              "rt": "products",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "products",
+              "c": "brand_id",
+              "rt": "brands",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "products",
+              "c": "category_id",
+              "rt": "categories",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "promotion_bundle_items",
+              "c": "promotion_id",
+              "rt": "promotions",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "promotion_bundle_items",
+              "c": "variant_id",
+              "rt": "product_variants",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "promotion_targets",
+              "c": "promotion_id",
+              "rt": "promotions",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "promotion_usage",
+              "c": "customer_id",
+              "rt": "customers",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "promotion_usage",
+              "c": "order_id",
+              "rt": "orders",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "promotion_usage",
+              "c": "promotion_id",
+              "rt": "promotions",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "promotions",
+              "c": "created_by",
+              "rt": "users",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "purchase_order_items",
+              "c": "purchase_order_id",
+              "rt": "purchase_orders",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "purchase_order_items",
+              "c": "variant_id",
+              "rt": "product_variants",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "purchase_orders",
+              "c": "created_by",
+              "rt": "users",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "purchase_orders",
+              "c": "supplier_id",
+              "rt": "suppliers",
               "rc": "id",
               "ur": "NO ACTION",
               "dr": "NO ACTION"
@@ -3702,6 +6603,54 @@
               "rc": "id",
               "ur": "NO ACTION",
               "dr": "NO ACTION"
+            },
+            {
+              "t": "stock_batches",
+              "c": "purchase_order_id",
+              "rt": "purchase_orders",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "SET NULL"
+            },
+            {
+              "t": "stock_batches",
+              "c": "variant_id",
+              "rt": "product_variants",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "stock_movements",
+              "c": "created_by",
+              "rt": "users",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "stock_movements",
+              "c": "variant_id",
+              "rt": "product_variants",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "NO ACTION"
+            },
+            {
+              "t": "user_permissions",
+              "c": "user_id",
+              "rt": "users",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
+            },
+            {
+              "t": "variant_price_tiers",
+              "c": "variant_id",
+              "rt": "product_variants",
+              "rc": "id",
+              "ur": "NO ACTION",
+              "dr": "CASCADE"
             }
           ],
           "changed": []
@@ -3710,7 +6659,7 @@
     },
     {
       "file": "database/full_sync.sql",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "4c4d72f43eecc4ba2a8c432e110ecfae9dbe4dd735c019070511f5ff5d60437a",
       "table_count": 0,
       "differences": [],
       "extra_snapshot_tables": [
@@ -3763,16 +6712,12 @@
     "Imported all supplied table definitions into two new isolated schemas; no production rows imported",
     "Compared canonical, full and VPS schema columns, defaults, indexes and foreign keys through local MySQL metadata; imported CREATE statements only",
     "MySQL 8.0 rejects ADD COLUMN IF NOT EXISTS in old migrations",
-    "Applied 022–054 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt",
+    "Applied 022–055 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt",
     "Synthetic pre-upgrade stock, zero costs, settings and richer quotation status preserved; unknown historical allocation fields remain NULL",
     "Confirmed CREATE survives ROLLBACK after a later DDL failure; file-level transaction is not rollback protection",
     "Seeded ambiguous historical store_credit/credit_issued case; baseline 013 is refused pending row-specific review",
     "Blind reapplication of 022 fails as expected; resume must inspect per-effect state",
-    "Source reconstruction unchanged; existing localhost review database untouched",
-    "Baseline gates tested: incomplete schema and unresolved 013 refused before ledger creation; 50 verified migration records plus audit hashes committed; idempotent replay and changed-schema refusal passed",
-    "Read-only data-preflight SQL syntax/execution verified on synthetic upgraded schema (22 result sets); real production data remains unreviewed",
-    "Read-only data-preflight SQL syntax/execution verified on synthetic upgraded schema (25 result sets); real production data remains unreviewed",
-    "Local stabilisation reproduction: old 42-table schema to 50 checked migration effects, dependency-order missing-table creation, optional category nullability, idempotent ledger/date preservation verified in littora_stabilise_mwx0cymp; no real data rehearsal"
+    "Source reconstruction unchanged; existing localhost review database untouched"
   ],
   "local_engine": {
     "version": "8.0.45",
@@ -5658,6 +8603,111 @@
       "default_value": "CURRENT_TIMESTAMP"
     },
     {
+      "table_name": "inventory_cutover",
+      "column_name": "id",
+      "column_type": "tinyint unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_cutover",
+      "column_name": "activated_at",
+      "column_type": "datetime(6)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_cutover",
+      "column_name": "business_date",
+      "column_type": "date",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_cutover",
+      "column_name": "staff_id",
+      "column_type": "int unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_cutover",
+      "column_name": "reason",
+      "column_type": "text",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_cutover",
+      "column_name": "sales_paused",
+      "column_type": "tinyint(1)",
+      "nullable": "NO",
+      "default_value": "0"
+    },
+    {
+      "table_name": "inventory_cutover",
+      "column_name": "legacy_batch_max",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": "0"
+    },
+    {
+      "table_name": "inventory_cutover",
+      "column_name": "legacy_order_max",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": "0"
+    },
+    {
+      "table_name": "inventory_cutover",
+      "column_name": "legacy_return_lot_max",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": "0"
+    },
+    {
+      "table_name": "inventory_cutover",
+      "column_name": "legacy_exception_max",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": "0"
+    },
+    {
+      "table_name": "inventory_cutover",
+      "column_name": "operation_id",
+      "column_type": "int unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_cutover_evidence",
+      "column_name": "variant_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_cutover_evidence",
+      "column_name": "operation_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_cutover_evidence",
+      "column_name": "evidence",
+      "column_type": "json",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_cutover_evidence",
+      "column_name": "evidence_sha256",
+      "column_type": "char(64)",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
       "table_name": "inventory_locations",
       "column_name": "id",
       "column_type": "int unsigned",
@@ -5677,6 +8727,83 @@
       "column_type": "tinyint(1)",
       "nullable": "NO",
       "default_value": "1"
+    },
+    {
+      "table_name": "inventory_opening_entries",
+      "column_name": "variant_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_opening_entries",
+      "column_name": "quantity",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_opening_entries",
+      "column_name": "unit_cost",
+      "column_type": "decimal(14,2)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_opening_entries",
+      "column_name": "cost_evidence",
+      "column_type": "text",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_opening_entries",
+      "column_name": "observed_on",
+      "column_type": "date",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_opening_entries",
+      "column_name": "counted_at",
+      "column_type": "varchar(50)",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_opening_entries",
+      "column_name": "movement_evidence",
+      "column_type": "text",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_opening_entries",
+      "column_name": "state",
+      "column_type": "enum('awaiting_cost','ready')",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_opening_entries",
+      "column_name": "batch_id",
+      "column_type": "int unsigned",
+      "nullable": "YES",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_opening_entries",
+      "column_name": "operation_id",
+      "column_type": "int unsigned",
+      "nullable": "NO",
+      "default_value": null
+    },
+    {
+      "table_name": "inventory_opening_entries",
+      "column_name": "entered_at",
+      "column_type": "timestamp(6)",
+      "nullable": "NO",
+      "default_value": "CURRENT_TIMESTAMP(6)"
     },
     {
       "table_name": "inventory_operations",
@@ -9255,8 +12382,20 @@
       "sha256": "0b8f85ccfcef47c6a35a2045d8de3c8fd529f5e6f3827b08fdb9c4515a463391"
     },
     {
+      "table": "inventory_cutover",
+      "sha256": "bf2a48ee74750407dab0e9dc2459a5f33edb9d731382f0c84d7c7b6f24c1e0cc"
+    },
+    {
+      "table": "inventory_cutover_evidence",
+      "sha256": "69ae6c1739a51231e53f17089d35ab6ea71944e9802f4d258c884ef9e13b5e45"
+    },
+    {
       "table": "inventory_locations",
       "sha256": "37f49ae1d0727f67c6045a52062f33edde17a14f6aac95a85dce37ebe116f275"
+    },
+    {
+      "table": "inventory_opening_entries",
+      "sha256": "b7929a5626c4aa61ce61b002ce462725d5b5e8318f50369c590107a7efcc5bb1"
     },
     {
       "table": "inventory_operations",
@@ -9487,166 +12626,388 @@
       "sha256": "35cf68a907e0cbbae4fdc819d9f754e8876bcefb2140f0b87bf65573e1539306"
     }
   ],
-  "legacy_source_safety": {
-    "date": "2026-11-26",
-    "scope": "Guard headers only; source/CREATE payloads unchanged. Existing schema rehearsal retained; no new schema/production-data rehearsal claimed.",
-    "files": [
-      {
-        "file": "backend/reset_db.sql",
-        "guarded_source_sha256": "09f92b614097b35bb465752e6829d9f793fdff23836af044b2fa67c0e6f1e61f",
-        "preserved_payload_sha256": "28a698a8e153784ddfcf983ae84e05750333aba1b7aba1737b75915e4bd7bf49"
-      },
-      {
-        "file": "backend/seed_blog.sql",
-        "guarded_source_sha256": "f73b7149415d4711973d9e9ac77ac23d9320307495d697128e9e3e7a6d9839f3",
-        "preserved_payload_sha256": "175f716af5675e89765ddd7dd830b8cf4c6220572c720283cd9f9e4cdb79c4eb"
-      },
-      {
-        "file": "backend/seed_website_demo.sql",
-        "guarded_source_sha256": "b4ccfa5818551e7be8647cec8e9c8154cbcbda448d40204f2dedd21b88aca4c1",
-        "preserved_payload_sha256": "3c03341454ed055428ff189ba983c158b5a5937f96df1890c9454f678caf241a"
-      },
-      {
-        "file": "backend/fix_vps_data.sql",
-        "guarded_source_sha256": "2956710cda8ef37259d187c5d2e4649d38c1dea8484f54508764b529231119e1",
-        "preserved_payload_sha256": "82af63cabe19db8c818984d33bddf82533626aef30f8d0daf025cff1643dc8d9"
-      },
-      {
-        "file": "backend/migrations/add_expense_tracking.sql",
-        "guarded_source_sha256": "e2391ad35747c95f285543b72c8a666a24fe1ff0d7caf96100f24f6a24d54ef6",
-        "preserved_payload_sha256": "ea4453604499ba1d8140ea76327fdb8974d2f053b3fdd068bef53b58ff103d8d"
-      },
-      {
-        "file": "backend/migrations/split_store_credit_pay_later.sql",
-        "guarded_source_sha256": "7cc21f489ada0c63c19dd462a57537fe89fd4ac3c977f250bdaa66c78ce22e6f",
-        "preserved_payload_sha256": "a1584be8faf89a25df4c8c74c5694bd913907ba8cdd7c48c5591f48efa4d9b3b"
-      },
-      {
-        "file": "database/seed_demo_data.sql",
-        "guarded_source_sha256": "07abc74870c1fc97a0ad69ab5c0d28533e800ad5ef59031645a13c7bdaafdfd7",
-        "preserved_payload_sha256": "0c840dad4ed2a762fc6be86fa2bd7ccb1c33e0479b6adcae6d47199a017b9a6d"
-      },
-      {
-        "file": "database/fix_credit_signs.sql",
-        "guarded_source_sha256": "8ed5f869583e8239c7e06bb8afb1c02ac530e1da8cefc2b1dc522d01c1f566a9",
-        "preserved_payload_sha256": "cbf50e14ba6bc42f6b7fd69b60f52177faf72000d1acafb150c140b3e4748afb"
-      },
-      {
-        "file": "scripts/print-fixtures.sql",
-        "guarded_source_sha256": "de1a8ce5dbeff8fb8273f6a32bf53567fcef5c3f13ce2ed36938b264c6ffdd9e",
-        "preserved_payload_sha256": "998f2b461562c1e7b756ce7298cde6d5dd8a6902e68d29897d4e15119039bcc5"
-      },
-      {
-        "file": "database/blog_data.sql",
-        "guarded_source_sha256": "b1a5262177878496c042f8b9fafee7599c68b3d815b43f55e64d4ed2e988d677",
-        "preserved_payload_sha256": "2de23a865d3fa75941c3dc1f1ae6ab578d91c87943609831c62c1f9baf764bf7"
-      },
-      {
-        "file": "database/blog_insert.sql",
-        "guarded_source_sha256": "e594e39976f4f4c84cc56bcc9f101083a986eb791a438126072f9fe6ef523120",
-        "preserved_payload_sha256": "0150b79180df97e871e887440e11f52c2f8229c38be7fc34602123bffe8adfaf"
-      },
-      {
-        "file": "database/babystore_schema.sql",
-        "guarded_source_sha256": "955d334f3c30773ba38cb04dc65df8fd304a6129647feda5d496ad1adfc1fe26",
-        "preserved_payload_sha256": "4a1691841ab291edd6bd0bc6cffb65d72517e1dd26044e298b2bea32a30a133f"
-      },
-      {
-        "file": "database/full_schema.sql",
-        "guarded_source_sha256": "867a32e6d3caedd6aaccc7e3988e202bbc08c5d1ff5ad0629719d80683476275",
-        "preserved_payload_sha256": "907890a44f4383ff94e83fa0eecf39f91e09260c6f8831b874a8503e2b08f69c"
-      },
-      {
-        "file": "database/full_sync.sql",
-        "guarded_source_sha256": "4c4d72f43eecc4ba2a8c432e110ecfae9dbe4dd735c019070511f5ff5d60437a",
-        "preserved_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-      },
-      {
-        "file": "database/vps_schema_sync.sql",
-        "guarded_source_sha256": "264734329a498e41650b460aa9e9c589fcd4439eb20cb591954ffc8ba6cb8ed2",
-        "preserved_payload_sha256": "4fe706cedbd274d7206ea2c62a0eae2d57373fc251f49c54a0778bba654b4e5a"
-      }
-    ]
-  },
-  "lf_migration_rehearsal": {
-    "date": "2026-11-26",
-    "parent_commit": "123dc45dfe0cf7cfec9ab8b1dbb223ed8a448ba1",
-    "policy": "Exact LF Git bytes; strict SHA256 comparisons retained.",
-    "migration_files": 50,
-    "hashes_updated": 17,
-    "source_and_target_contracts": "Unchanged, compared against the previous reviewed contract.",
-    "databases": {
-      "original": "littora_upgrade_mwxj4f3m_source",
-      "target": "littora_upgrade_mwxj4f3m_target"
+  "clone_encoding_hints": {
+    "batch_locations": {},
+    "blog_posts": {
+      "title": true,
+      "excerpt": true,
+      "slug": true,
+      "cover_image_url": true,
+      "content": true,
+      "meta_description": true
     },
-    "engine": "8.0.45",
-    "tests": [
-      "Imported all supplied table definitions into two new isolated schemas; no production rows imported",
-      "Compared canonical, full and VPS schema columns, defaults, indexes and foreign keys through local MySQL metadata; imported CREATE statements only",
-      "MySQL 8.0 rejects ADD COLUMN IF NOT EXISTS in old migrations",
-      "Applied 022–054 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt",
-      "Synthetic pre-upgrade stock, zero costs, settings and richer quotation status preserved; unknown historical allocation fields remain NULL",
-      "Confirmed CREATE survives ROLLBACK after a later DDL failure; file-level transaction is not rollback protection",
-      "Seeded ambiguous historical store_credit/credit_issued case; baseline 013 is refused pending row-specific review",
-      "Blind reapplication of 022 fails as expected; resume must inspect per-effect state",
-      "Source reconstruction unchanged; existing localhost review database untouched"
-    ],
-    "production_data_rehearsal": "Not performed; owner required.",
-    "clean_export_verification": {
-      "date": "2026-11-26",
-      "methods": [
-        "Temporary candidate index (real index unchanged)",
-        "Git checkout-index core.autocrlf=false/core.eol=lf",
-        "Git checkout-index core.autocrlf=true/core.eol=lf",
-        "Raw Git archive"
-      ],
-      "migration_hashes_per_export": 50,
-      "upgrade_hash_headers_per_export": 33,
-      "strict_baseline_cli": {
-        "database": "littora_upgrade_mwxjjt1m_export",
-        "engine": "8.0.45",
-        "source_tables": 42,
-        "target_schema_sha256": "6ff986d8b50de951f3fce42d9ce0d6a52e84c6d2bd980ba3632846e7255481ee",
-        "checks": [
-          "Exported source contract verified",
-          "Exported upgrade SQL applied to fresh isolated schema",
-          "Exported target contract verified",
-          "50 baseline/audit records created after gates",
-          "Record retry preserved every row and timestamp",
-          "Changed exported migration refused by unchanged integrity check; original bytes restored"
-        ]
-      },
-      "native_linux": "Unavailable: WSL not installed. Git Linux-style checkout bytes verified on Windows; native MySQL 8.0.46 restored-data rehearsal remains required."
-    }
-  },
-  "historical_financial_hold_followup": {
-    "date": "2026-11-29",
-    "parent": "4a0fbd5",
-    "schema_fingerprints": "Unchanged; all 50 migration SQL hashes unchanged.",
-    "local_database": "littora_fixture_mx1jfn4c",
-    "local_engine": "8.0.45",
-    "source": "Reviewed 42-table schema-only snapshot; newly generated synthetic fixtures, no production rows",
-    "tests": [
-      "Actual isolated server verified before mutation; schema-only source and reviewed upgrade applied to fresh scratch",
-      "Uncovered migration-013 candidates fail closed",
-      "Rehearsal plan cannot be replayed against another database/instance",
-      "Changed-source refusal rolls back earlier classifications and holds atomically",
-      "Two unknown orders retained; distinct courier/customer entries and all balances/ledger facts unchanged",
-      "Identical retry creates no duplicate audit records or classifications",
-      "Concurrent reconciliation retries preserve exactly one audit per order",
-      "Held orders and shared courier/customer account dependencies blocked; unrelated order allowed",
-      "Strict 50-file/schema baseline explicitly records deferred historical DML and retries without rewriting audit",
-      "Baseline refuses modified held evidence; no hash/schema bypass",
-      "Corrupted hold evidence fails closed",
-      "Authenticated HTTP: held refunds/total edits/new account billing/repayments/reversals blocked; original bill readable; original labels retained; unknown customer balance is NULL; aggregate report unavailable; cashier cannot read owner evidence",
-      "Real collection report marks incomplete coverage and retained undated hold facts",
-      "Dependent-order credit reminders are suppressed; cash-day API explicitly marks financial incompleteness instead of publishing profit",
-      "FIFO batch quantities/costs untouched; unsupported historical sale cost stays NULL",
-      "Unrelated authenticated cash checkout still persists and deducts one oldest FIFO unit at original Rs150 cost while held evidence remains unchanged"
-    ],
-    "unit_tests": "122 passed; zero failed/skipped",
-    "builds": "POS and website production builds passed; no loading-performance claim",
-    "browser": "Manual visual acceptance pending; full browser automation was not performed",
-    "production_rehearsal": "Owner reported original backup/restore/recovery gates passed on 8.0.46; the newly changed hold policy has NOT yet been applied/tested on that restored data. Do not treat local fixtures as production reconciliation evidence."
+    "brands": {
+      "name": true,
+      "slug": true,
+      "logo_url": true
+    },
+    "cash_closings": {
+      "reason": false,
+      "facts_sha256": false,
+      "request_key": false,
+      "payload_hash": false
+    },
+    "cash_days": {
+      "reason": false
+    },
+    "categories": {
+      "name": true,
+      "slug": true,
+      "image_url": true
+    },
+    "chatbot_conversations": {
+      "channel": true,
+      "channel_user_id": true,
+      "status": true,
+      "customer_name": true,
+      "customer_phone": true,
+      "intent": true
+    },
+    "chatbot_messages": {
+      "sender": true,
+      "message_text": true,
+      "image_url": true,
+      "message_type": true,
+      "provider": true,
+      "handled_by": true,
+      "intent": true
+    },
+    "checkout_requests": {
+      "request_key": true,
+      "payload_hash": true
+    },
+    "contact_messages": {
+      "name": true,
+      "phone": true,
+      "email": true,
+      "message": true
+    },
+    "courier_remittance_lines": {
+      "deduction_reason": false
+    },
+    "courier_remittance_reversals": {
+      "reason": false
+    },
+    "courier_remittances": {
+      "method": false,
+      "receiving_account": false,
+      "notes": false,
+      "request_key": false,
+      "payload_hash": false
+    },
+    "couriers": {
+      "code": true,
+      "name": true,
+      "tracking_url_template": true
+    },
+    "credit_due_dates": {
+      "reason": false
+    },
+    "credit_receipt_reversals": {
+      "reason": false
+    },
+    "credit_receipts": {
+      "method": false,
+      "receiving_account": false,
+      "notes": false,
+      "request_key": false,
+      "payload_hash": false
+    },
+    "customer_ledger": {
+      "entry_type": true,
+      "reference_type": true,
+      "notes": true
+    },
+    "customer_message_preferences": {
+      "reason": false
+    },
+    "customers": {
+      "phone": true,
+      "full_name": true,
+      "email": true,
+      "address": true,
+      "city": true,
+      "customer_type": false,
+      "loyalty_tier": true,
+      "source_channel": true
+    },
+    "delivery_kg_rates": {},
+    "delivery_weight_tiers": {},
+    "delivery_zones": {
+      "zone_name": true
+    },
+    "drawer_movements": {
+      "reason": false,
+      "request_key": false,
+      "payload_hash": false
+    },
+    "expense_categories": {
+      "name": true
+    },
+    "expenses": {
+      "description": true,
+      "payment_method": true,
+      "receipt_url": true
+    },
+    "fulfilment_events": {
+      "previous_status": false,
+      "status": false,
+      "reason": false
+    },
+    "google_reviews": {
+      "author_name": true,
+      "profile_photo_url": true,
+      "review_text": true,
+      "google_review_id": true
+    },
+    "inventory_adjustments": {
+      "submission_key": false,
+      "request_hash": false,
+      "reason": false
+    },
+    "inventory_cutover": {
+      "reason": false
+    },
+    "inventory_cutover_evidence": {
+      "evidence_sha256": false
+    },
+    "inventory_locations": {
+      "name": false
+    },
+    "inventory_opening_entries": {
+      "cost_evidence": false,
+      "counted_at": false,
+      "movement_evidence": false,
+      "state": false
+    },
+    "inventory_operations": {
+      "operation": false,
+      "request_key": false,
+      "request_hash": false,
+      "reason": false
+    },
+    "message_outbox": {
+      "purpose": false,
+      "dedupe_key": false,
+      "status": false,
+      "provider_reference": false,
+      "error": false
+    },
+    "message_routing_log": {},
+    "operational_settings": {},
+    "order_deliveries": {
+      "tracking_number": true,
+      "receiver_name": true,
+      "receiver_phone": true,
+      "receiver_address": true,
+      "last_status": true,
+      "delivery_status": true
+    },
+    "order_items": {},
+    "order_payments": {
+      "payment_method": true,
+      "reference_note": true
+    },
+    "order_returns": {
+      "reason": true,
+      "disposition": false
+    },
+    "order_status_history": {
+      "status": true,
+      "notes": true
+    },
+    "orders": {
+      "order_number": true,
+      "channel": true,
+      "status": true,
+      "fulfillment_type": true,
+      "delivery_address": true,
+      "notes": true,
+      "payment_slip_url": true,
+      "receipt_coupon_code": false,
+      "fulfilment_status": false
+    },
+    "product_images": {
+      "image_url": true
+    },
+    "product_tags": {},
+    "product_variants": {
+      "sku": true,
+      "barcode": true,
+      "variant_label": true,
+      "image_url": true,
+      "discount_type": true
+    },
+    "products": {
+      "name": true,
+      "slug": true,
+      "description": true
+    },
+    "promotion_bundle_items": {},
+    "promotion_targets": {
+      "target_type": true
+    },
+    "promotion_usage": {},
+    "promotions": {
+      "title": true,
+      "description": true,
+      "promo_type": true,
+      "coupon_code": true,
+      "banner_text": true,
+      "banner_color": true
+    },
+    "purchase_invoices": {
+      "mime": false
+    },
+    "purchase_late_costs": {},
+    "purchase_obligation_adjustments": {},
+    "purchase_order_items": {},
+    "purchase_orders": {
+      "po_number": true,
+      "status": true,
+      "submission_key": false,
+      "submission_hash": false,
+      "invoice_reference": false
+    },
+    "purchase_payment_reversals": {
+      "reason": false
+    },
+    "purchase_payments": {
+      "method": false,
+      "account": false,
+      "request_key": false
+    },
+    "purchase_receipt_charges": {
+      "description": false,
+      "payee": false
+    },
+    "purchase_receipt_exceptions": {
+      "disposition": false
+    },
+    "quotations": {
+      "quotation_number": true,
+      "pricing_mode": true,
+      "notes": true,
+      "status": true
+    },
+    "refund_allocation_reviews": {
+      "reason": false
+    },
+    "refund_payment_evidence": {
+      "method": false,
+      "account": false,
+      "reason": false,
+      "request_key": false,
+      "payload_hash": false
+    },
+    "refund_payment_reversals": {
+      "reason": false
+    },
+    "report_fact_history": {
+      "fact_key": false,
+      "previous_hash": false
+    },
+    "report_fact_snapshots": {
+      "fact_key": false,
+      "fact_hash": false
+    },
+    "report_refreshes": {
+      "source_hash": false
+    },
+    "return_inventory_lots": {},
+    "return_transactions": {
+      "submission_key": false,
+      "payload_hash": false,
+      "residual_method": false
+    },
+    "sale_batch_allocations": {},
+    "shipment_submissions": {
+      "request_key": false,
+      "payload_hash": false,
+      "state": false,
+      "tracking_number": false,
+      "provider_reference": false,
+      "error": false
+    },
+    "stock_batches": {
+      "batch_code": true,
+      "batch_reference": false
+    },
+    "stock_movements": {
+      "reason": true,
+      "reference_type": true
+    },
+    "store_settings": {
+      "store_name": true,
+      "address_line1": true,
+      "address_line2": true,
+      "city": true,
+      "phone": true,
+      "email": true,
+      "tax_id": true,
+      "currency_symbol": true,
+      "receipt_footer": true,
+      "logo_url": true,
+      "receipt_paper": false
+    },
+    "supplier_variant_references": {
+      "reference": false
+    },
+    "suppliers": {
+      "name": true,
+      "contact_person": true,
+      "phone": true,
+      "email": true,
+      "address": true,
+      "notes": true
+    },
+    "tags": {
+      "name": true,
+      "slug": true
+    },
+    "unlinked_returns": {
+      "method": false,
+      "account": false,
+      "disposition": false
+    },
+    "user_permissions": {
+      "permission": true
+    },
+    "users": {
+      "full_name": true,
+      "username": true,
+      "password_hash": true,
+      "role": false,
+      "phone": true
+    },
+    "variant_price_tiers": {
+      "label": true
+    },
+    "website_category_filters": {},
+    "website_collection_reversals": {
+      "reason": false
+    },
+    "website_collections": {
+      "method": false,
+      "account": false,
+      "reference": false,
+      "request_key": false,
+      "payload_hash": false,
+      "reason": false
+    },
+    "website_content": {
+      "section_key": true
+    },
+    "website_product_content": {
+      "specifications": false
+    },
+    "website_stock_reservations": {
+      "state": false
+    },
+    "website_studio_draft": {},
+    "website_studio_revisions": {
+      "action": false
+    },
+    "website_variant_attributes": {}
   }
 }

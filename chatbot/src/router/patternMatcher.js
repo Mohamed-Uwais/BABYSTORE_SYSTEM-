@@ -130,7 +130,7 @@ async function handleProductQuery(message, intent) {
   if (!productName) return null;
 
   const [variants] = await db.query(
-    `SELECT p.name AS product_name, pv.variant_label, pv.retail_price, pv.current_stock,
+    `SELECT p.name AS product_name, pv.variant_label, pv.retail_price, ${require('../../../backend/src/services/inventoryBoundary').stockSQL('pv')} current_stock,
             pv.discount_type, pv.discount_value, pv.image_url, pv.id AS variant_id
      FROM product_variants pv
      JOIN products p ON p.id = pv.product_id
@@ -279,7 +279,7 @@ async function catchAllProductLookup(message) {
   const tokens = expandSynonyms(raw);
   logger.info(`[Catch-all] raw=[${raw.join(',')}] expanded=[${tokens.join(',')}]`);
 
-  const baseSelect = `SELECT p.name AS product_name, pv.variant_label, pv.retail_price, pv.current_stock,
+  const baseSelect = `SELECT p.name AS product_name, pv.variant_label, pv.retail_price, ${require('../../../backend/src/services/inventoryBoundary').stockSQL('pv')} current_stock,
          pv.discount_type, pv.discount_value, pv.image_url, pv.id AS variant_id,
          b.name AS brand
     FROM product_variants pv

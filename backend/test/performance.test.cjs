@@ -15,6 +15,7 @@ function catalogue() {
   const run = vm.runInThisContext(`(function(require,module,exports){${fs.readFileSync(filename, 'utf8')}\n})`, { filename });
   run(name => {
     if (name === '../config/db') return db;
+    if(name==='../services/inventoryBoundary')return require('../src/services/inventoryBoundary');
     if (name === './productImageModel') return { getImagesByProductIds: async ids => {
       assert.deepEqual(ids, [7]);
       return { 7: [{ image_url: '/one.webp' }, { image_url: '/two.webp' }] };

@@ -58,13 +58,13 @@ async function getAllProducts() {
 
   const imgMap = await imageModel.getImagesByProductIds(productIds);
 
-  return rows.map(r => ({ ...r, tags: tagMap[r.id] || [], price_tiers: tierMap[r.variant_id] || [], images: imgMap[r.id] || [] }));
+  return (await require('../services/inventoryBoundary').decorate(db,rows)).map(r => ({ ...r, tags: tagMap[r.id] || [], price_tiers: tierMap[r.variant_id] || [], images: imgMap[r.id] || [] }));
 }
 
 // Get a single product with all its variants
 async function getProductById(id) {
   const [rows] = await db.query(`
-    SELECT p.*, pv.*
+    SELECT p.*, pv.*, ${require('../services/inventoryBoundary').stockSQL('pv')} current_stock, CASE WHEN ${require('../services/inventoryBoundary').readySQL('pv')} THEN 'ready' ELSE 'awaiting_opening' END opening_state
     FROM products p
     LEFT JOIN product_variants pv ON pv.product_id = p.id
     WHERE p.id = ?
@@ -92,7 +92,7 @@ async function createProductWithVariants({ category_id, brand_id, name, slug, de
 
   const connection = externalConnection||await db.getConnection();
   try {
-    if(!externalConnection)await connection.beginTransaction();
+    if(!externalConnection)await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
 
     const [result] = await connection.query(`
       INSERT INTO products (category_id, brand_id, name, slug, description, low_stock_threshold)
@@ -115,6 +115,7 @@ async function createProductWithVariants({ category_id, brand_id, name, slug, de
       if(warranty)await connection.query('UPDATE product_variants SET warranty_terms=? WHERE id=?',[JSON.stringify(warranty),vResult.insertId]);
 
       // Opening stock is a real stock event - keep the audit trail complete from day one
+      if ((await require('../services/inventoryBoundary').state(connection)).activated_at && v.current_stock>0)throw Error('Create the variant with no stock, then enter audited opening inventory');
       if (v.current_stock > 0) {
         await connection.query('INSERT INTO stock_batches(variant_id,quantity_received,quantity_remaining,unit_cost) VALUES(?,?,?,?)',[vResult.insertId,Number(v.current_stock),Number(v.current_stock),optionalNumber(v.cost_price,'Cost')]);
         await connection.query(`
@@ -174,17 +175,17 @@ async function updateVariant(variantId, {
 async function getLowStockVariants() {
   const [rows] = await db.query(`
     SELECT
-      pv.id AS variant_id, pv.sku, pv.variant_label, pv.current_stock AS saleable_pool_stock,
-      GREATEST(0,pv.current_stock-COALESCE(holds.reserved,0)-COALESCE(expired.quantity,0)) AS current_stock,
+      pv.id AS variant_id, pv.sku, pv.variant_label, ${require('../services/inventoryBoundary').stockSQL('pv')} AS saleable_pool_stock,
+      GREATEST(0,${require('../services/inventoryBoundary').stockSQL('pv')}-COALESCE(holds.reserved,0)-COALESCE(expired.quantity,0)) AS current_stock,
       COALESCE(pv.low_stock_threshold, p.low_stock_threshold) AS effective_threshold,
-      COALESCE(pv.reorder_suggestion_qty, GREATEST(COALESCE(pv.low_stock_threshold, p.low_stock_threshold) * 2 - (GREATEST(0,pv.current_stock-COALESCE(holds.reserved,0)-COALESCE(expired.quantity,0))), 0)) AS suggested_reorder_qty,
+      COALESCE(pv.reorder_suggestion_qty, GREATEST(COALESCE(pv.low_stock_threshold, p.low_stock_threshold) * 2 - (GREATEST(0,${require('../services/inventoryBoundary').stockSQL('pv')}-COALESCE(holds.reserved,0)-COALESCE(expired.quantity,0))), 0)) AS suggested_reorder_qty,
       p.name AS product_name
     FROM product_variants pv
     JOIN products p ON p.id = pv.product_id
     LEFT JOIN (SELECT variant_id,SUM(quantity) reserved FROM website_stock_reservations WHERE state='active' GROUP BY variant_id) holds ON holds.variant_id=pv.id
-    LEFT JOIN (SELECT variant_id,SUM(quantity_remaining) quantity FROM stock_batches WHERE expires_on<DATE(UTC_TIMESTAMP()+INTERVAL 330 MINUTE) GROUP BY variant_id) expired ON expired.variant_id=pv.id
+    LEFT JOIN (SELECT variant_id,SUM(quantity_remaining) quantity FROM stock_batches WHERE ${require('../services/inventoryBoundary').batchSQL()} AND expires_on<DATE(UTC_TIMESTAMP()+INTERVAL 330 MINUTE) GROUP BY variant_id) expired ON expired.variant_id=pv.id
     WHERE pv.is_active = TRUE AND p.is_active = TRUE
-      AND GREATEST(0,pv.current_stock-COALESCE(holds.reserved,0)-COALESCE(expired.quantity,0)) <= COALESCE(pv.low_stock_threshold, p.low_stock_threshold)
+      AND GREATEST(0,${require('../services/inventoryBoundary').stockSQL('pv')}-COALESCE(holds.reserved,0)-COALESCE(expired.quantity,0)) <= COALESCE(pv.low_stock_threshold, p.low_stock_threshold)
     ORDER BY pv.current_stock ASC
   `);
   return rows;

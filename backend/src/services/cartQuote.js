@@ -17,6 +17,7 @@ module.exports=async function quoteCart(body,{db,deliveryModel,applyPromotions})
         throw badRequest('Invalid cart item or quantity');
       }
       item.qty = Number(item.qty);
+      await require('./inventoryBoundary').assertReady(db,item.variantId);
       const [[variant]] = await db.query(
         `SELECT pv.retail_price, pv.discount_type, pv.discount_value, pv.product_id, p.category_id, p.brand_id,p.name AS product_name,pv.variant_label,
           pv.current_stock-COALESCE((SELECT SUM(quantity) FROM website_stock_reservations WHERE variant_id=pv.id AND state='active'),0) AS available_stock

@@ -56,7 +56,7 @@ function setup({ failItem = false, lockAvailable = true } = {}) {
   const filename = path.resolve(__dirname, '../src/models/purchaseOrderModel.js');
   const module = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${fs.readFileSync(filename, 'utf8')}\n})`, { filename })(
-    () => db, module, module.exports
+    name => name==='../services/inventoryBoundary'?{lock:async()=>{}}:db, module, module.exports
   );
   return { model: module.exports, numbers, events };
 }

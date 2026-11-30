@@ -51,7 +51,7 @@ async function createOrder(payload, transactionConnection = null) {
       const [[lock]] = await connection.query("SELECT GET_LOCK('littora:order-number', 10) AS acquired");
       if (Number(lock.acquired) !== 1) throw Object.assign(new Error('Checkout is busy. Please retry.'), { status: 503 });
       numberLock = true;
-      await connection.beginTransaction();
+      await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
     }
     const replay = await claimRequest(connection, payload.request_key, payload.request_hash || requestHash(payload));
     if (replay) {
@@ -432,7 +432,7 @@ async function getBestSellers(limit = 12) {
     ORDER BY units_sold DESC
     LIMIT ?
   `, [limit]);
-  return rows;
+  return require('../services/inventoryBoundary').decorate(db,rows);
 }
 
 async function reconcileReturnPoints(connection,order,staff) {
@@ -466,7 +466,7 @@ async function processRefund(orderId, refundData, processedBy) {
   const connection = await db.getConnection();
   try {
     await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
-    await connection.beginTransaction();
+    await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
 
     const { order_item_id, quantity, reason, restock } = refundData;
 
@@ -564,7 +564,7 @@ async function processReturnExchange(data, processedBy, transactionConnection = 
   await require('../services/historicalReconciliation').assertClear(transactionConnection||db,{orderIds:[data.original_order_id,data.order_id]});
   const connection = transactionConnection || await db.getConnection();
   try {
-    if (!transactionConnection){await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');await connection.beginTransaction();}
+    if (!transactionConnection){await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);}
 
     const { original_order_id, return_items, refund_method, customer_id } = data;
 
@@ -669,7 +669,7 @@ async function processExchange(data, processedBy) {
     if (Number(lock.acquired) !== 1) throw new Error('Checkout is busy. Please retry.');
     numberLock = true;
     await connection.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
-    await connection.beginTransaction();
+    await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
     const key=data.submission_key;
     if(key){
       const hash=requestHash(data);
@@ -757,7 +757,7 @@ async function acceptOrder(orderId, acceptedBy) {
   await require('../services/historicalReconciliation').assertClear(db,{orderIds:[orderId]});
   const connection = await db.getConnection();
   try {
-    await connection.beginTransaction();
+    await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
 
     const [[order]] = await connection.query(
       'SELECT id, status, channel, fulfillment_type, order_number, customer_id, grand_total, delivery_fee FROM orders WHERE id = ? FOR UPDATE', [orderId]
@@ -835,7 +835,7 @@ async function rejectOrder(orderId, rejectedBy, rejectionReason) {
   await require('../services/historicalReconciliation').assertClear(db,{orderIds:[orderId]});
   const connection = await db.getConnection();
   try {
-    await connection.beginTransaction();
+    await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
     const [[order]] = await connection.query('SELECT id, status FROM orders WHERE id = ? FOR UPDATE', [orderId]);
     if (!order) throw new Error('Order not found');
     if (order.status === 'cancelled') { await connection.commit(); return { success: true }; }

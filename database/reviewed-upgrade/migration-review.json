@@ -301,6 +301,12 @@
       "sha256": "b67c6789eb8615f9830a3d54044b215a14ec9636e4ff2653c88bdd8afc1fef43",
       "status": "missing-in-supplied-production-export",
       "review": "Nullable original credit-balance snapshot on new orders only; historical original balances remain NULL."
+    },
+    {
+      "file": "database/migrations/055_inventory_cutover.sql",
+      "sha256": "f52e0a1110797374c94f1409f6bd8a3edf4d80be9a89250591ea5cdeb4f0f687",
+      "status": "new-schema-owner-activation-separate",
+      "review": "Adds inactive singleton, immutable boundary evidence and owner opening entries. Only DML is INSERT IGNORE id=1 in the new inventory_cutover table. No stock, batch, order, customer, supplier obligation, payment or historical cost rows are changed by the migration. Activation and individual owner entry are separate audited transactions, not purchases."
     }
   ],
   "additional_files": [
@@ -322,7 +328,7 @@
     {
       "file": "preserved branch codex/phase1-integration:018..021",
       "status": "selectively-integrated-renumbered",
-      "review": "Standalone implementations selectively integrated as active 045–048; older branch financial and permission modules not merged."
+      "review": "Standalone implementations selectively integrated as active 045\u2013048; older branch financial and permission modules not merged."
     },
     {
       "file": "database/fix_credit_signs.sql; backend/fix_vps_data.sql; backend/reset_db.sql",

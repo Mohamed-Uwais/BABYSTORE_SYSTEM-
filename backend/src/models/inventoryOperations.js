@@ -5,7 +5,7 @@ const ratio=(amount,n,d)=>Number((2n*BigInt(amount)*BigInt(n)+BigInt(d))/(2n*Big
 async function run(operation,input,staff,key,work){
  money.reason(input.reason);if(typeof key!=='string'||!/^[-\w:]{8,100}$/.test(key))throw Error('Stable request key required');
  const hash=crypto.createHash('sha256').update(JSON.stringify({operation,input,staff})).digest('hex'),lock='inv:'+crypto.createHash('sha256').update(key).digest('hex').slice(0,50),db=await pool.getConnection();let locked=false;
- try{const [[l]]=await db.query('SELECT GET_LOCK(?,10) acquired',[lock]);if(!l.acquired)throw Error('Request busy; retry unchanged');locked=true;await db.beginTransaction();
+ try{const [[l]]=await db.query('SELECT GET_LOCK(?,10) acquired',[lock]);if(!l.acquired)throw Error('Request busy; retry unchanged');locked=true;await db.beginTransaction();await require('../services/inventoryBoundary').lock(db);
  const [[prior]]=await db.query('SELECT request_hash,evidence FROM inventory_operations WHERE request_key=?',[key]);if(prior){if(prior.request_hash!==hash)throw Error('Request changed on retry');await db.commit();return typeof prior.evidence==='string'?JSON.parse(prior.evidence):prior.evidence;}
  const [op]=await db.query('INSERT INTO inventory_operations(operation,request_key,request_hash,reason,staff_id,evidence) VALUES(?,?,?,?,?,?)',[operation,key,hash,input.reason.trim(),staff,'{}']);
  const result=await work(db,op.insertId);await db.query('UPDATE inventory_operations SET evidence=? WHERE id=?',[JSON.stringify(result),op.insertId]);await db.commit();return result;
@@ -14,7 +14,7 @@ async function run(operation,input,staff,key,work){
 async function transfer(input,staff,key){return run('transfer',input,staff,key,async(db,op)=>{
  const batchId=integer(input.batch_id,'batch',1),qty=integer(input.quantity,'quantity',1),from=integer(input.from_location||0,'source'),to=integer(input.to_location||0,'destination');if(from===to)throw Error('Choose different locations');
  const [[identity]]=await db.query('SELECT variant_id FROM stock_batches WHERE id=?',[batchId]);if(!identity)throw Error('Unknown batch');await db.query('SELECT id FROM product_variants WHERE id=? FOR UPDATE',[identity.variant_id]);
- const [[b]]=await db.query('SELECT * FROM stock_batches WHERE id=? FOR UPDATE',[batchId]);const [positions]=await db.query('SELECT * FROM batch_locations WHERE batch_id=? FOR UPDATE',[batchId]);
+ await require('../services/inventoryBoundary').assertBatch(db,batchId);await require('../services/inventoryBoundary').assertReady(db,identity.variant_id);const [[b]]=await db.query('SELECT * FROM stock_batches WHERE id=? FOR UPDATE',[batchId]);const [positions]=await db.query('SELECT * FROM batch_locations WHERE batch_id=? FOR UPDATE',[batchId]);
  for(const id of [from,to].filter(Boolean)){const [[l]]=await db.query('SELECT id FROM inventory_locations WHERE id=? AND is_active=1',[id]);if(!l)throw Error('Unknown active location');}
  const available=from?Number(positions.find(p=>p.location_id===from)?.quantity||0):Number(b.quantity_remaining)-positions.reduce((n,p)=>n+Number(p.quantity),0);if(qty>available)throw Error('Transfer exceeds source stock');
  if(from)await db.query('UPDATE batch_locations SET quantity=quantity-? WHERE batch_id=? AND location_id=?',[qty,batchId,from]);if(to)await db.query('INSERT INTO batch_locations(batch_id,location_id,quantity) VALUES(?,?,?) ON DUPLICATE KEY UPDATE quantity=quantity+VALUES(quantity)',[batchId,to,qty]);
@@ -41,6 +41,7 @@ async function lateCost(id,input,staff,key){return run('late_landed_cost',{...in
  }
  const [variants]=await db.query('SELECT DISTINCT variant_id FROM stock_batches WHERE purchase_order_id=? ORDER BY variant_id',[id]);for(const v of variants)await db.query('SELECT id FROM product_variants WHERE id=? FOR UPDATE',[v.variant_id]);
  const [batches]=await db.query('SELECT * FROM stock_batches WHERE purchase_order_id=? ORDER BY received_at,id FOR UPDATE',[id]);
+ if(input.treatment==='remaining')for(const b of batches)await require('../services/inventoryBoundary').assertBatch(db,b.id);
  const remaining=batches.reduce((n,b)=>n+Number(b.quantity_remaining),0);const [[quarantine]]=await db.query("SELECT COALESCE(SUM(e.quantity),0) qty,COALESCE(SUM(e.quantity_remaining),0) active FROM purchase_receipt_exceptions e JOIN purchase_order_items i ON i.id=e.purchase_order_item_id WHERE i.purchase_order_id=? AND e.disposition='quarantine'",[id]);
  const received=batches.reduce((n,b)=>n+Number(b.quantity_received),0)+Number(quarantine.qty);
  if(!received)throw Error('No actual receipt evidence');

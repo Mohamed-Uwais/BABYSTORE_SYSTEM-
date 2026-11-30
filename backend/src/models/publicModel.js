@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const imageModel = require('./productImageModel');
-const sellableStock=alias=>`(${alias}.current_stock-COALESCE((SELECT SUM(hold.quantity) FROM website_stock_reservations hold WHERE hold.variant_id=${alias}.id AND hold.state='active'),0)-COALESCE((SELECT SUM(exp.quantity_remaining) FROM stock_batches exp WHERE exp.variant_id=${alias}.id AND exp.expires_on<DATE(UTC_TIMESTAMP()+INTERVAL 330 MINUTE)),0))`;
+const boundary=require('../services/inventoryBoundary');
+const sellableStock=alias=>`(${boundary.stockSQL(alias)}-COALESCE((SELECT SUM(hold.quantity) FROM website_stock_reservations hold WHERE hold.variant_id=${alias}.id AND hold.state='active'),0)-COALESCE((SELECT SUM(exp.quantity_remaining) FROM stock_batches exp WHERE exp.variant_id=${alias}.id AND ${boundary.batchSQL('exp')} AND exp.expires_on<DATE(UTC_TIMESTAMP()+INTERVAL 330 MINUTE)),0))`;
 const sellingPrice=`(CASE WHEN pv.discount_type IN ('percent','percentage') THEN ROUND(pv.retail_price*(1-pv.discount_value/100),2) WHEN pv.discount_type IN ('amount','fixed') THEN GREATEST(pv.retail_price-pv.discount_value,0) ELSE pv.retail_price END)`;
 
 // Manual visibility is never changed by stock updates. A product can be shown

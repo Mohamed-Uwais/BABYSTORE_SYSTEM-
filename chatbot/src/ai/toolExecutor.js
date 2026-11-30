@@ -95,7 +95,7 @@ async function fuzzySearch(tokens) {
   if (!tokens.length) return [];
 
   const baseSelect = `SELECT p.name AS product_name, p.slug, pv.id AS variant_id, pv.variant_label,
-            pv.retail_price, pv.current_stock, pv.discount_type, pv.discount_value,
+            pv.retail_price, ${require('../../../backend/src/services/inventoryBoundary').stockSQL('pv')} current_stock, pv.discount_type, pv.discount_value,
             pv.image_url, c.name AS category, b.name AS brand
      FROM product_variants pv
      JOIN products p ON p.id = pv.product_id
@@ -181,7 +181,7 @@ async function searchProducts({ query }) {
 
 async function checkStock({ variant_id }) {
   const [rows] = await db.query(
-    `SELECT pv.current_stock, pv.variant_label, p.name AS product_name
+    `SELECT ${require('../../../backend/src/services/inventoryBoundary').stockSQL('pv')} current_stock, pv.variant_label, p.name AS product_name
      FROM product_variants pv JOIN products p ON p.id = pv.product_id
      WHERE pv.id = ?`,
     [variant_id]

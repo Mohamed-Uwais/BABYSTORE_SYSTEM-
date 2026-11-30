@@ -1,6 +1,6 @@
 # LITTORA requirement checklist
 
-Current follow-up evidence (2026-11-29): historical financial holds candidate based on committed `4a0fbd5`; 122 backend unit tests passed, zero failed/skipped, plus 16 guarded local database/API checks and both frontend builds. This is not production reconciliation or whole-project completion. Details and owner-run release gates are at the end of this checklist.
+Current follow-up evidence (2026-11-30): owner-entered inventory boundary follow-up to committed `4bb6823`; 127 backend unit tests passed (zero failed/skipped), nine focused isolated inventory checks, six guarded clone-rehearsal gates, changed inventory/report read checks, and both frontend builds passed. These local results do not establish restored-production-data or browser acceptance. Previous 16 guarded release checks remain historical evidence, not newly rerun results.
 
 Status meanings
 - V — implemented and verified within the stated evidence.
@@ -21,23 +21,35 @@ This checklist records requirement-level acceptance. Partial implementations rem
 
 ## Website
 - R Existing Shop/Blog/About/Contact/Track/cart/checkout URLs retained; HTTP routes and connected shopping API verified. Full browser acceptance remains pending.
-- R Continuous homepage, smooth scrolling and active sections. See current integration evidence; full UI acceptance pending.
-- R Partial-name and tolerant search, live suggestions and alternatives. See current integration evidence; full UI acceptance pending.
-- R Combined category filters, sort, selected indicators, clear-all and preserved state. See current integration evidence; full UI acceptance pending.
+- R Continuous homepage, smooth scrolling and active sections.
+ See current integration evidence; full UI acceptance pending.
+- R Partial-name and tolerant search, live suggestions and alternatives.
+ See current integration evidence; full UI acceptance pending.
+- R Combined category filters, sort, selected indicators, clear-all and preserved state.
+ See current integration evidence; full UI acceptance pending.
 - R Diaper category templates and POS definitions/variant values support brand, size, tape/pant, pieces, combined price/availability filtering. Existing catalogue values require actual POS assignment, never inferred.
 - R Toy template supports type/age/brand/price/availability through existing category filters. UI acceptance pending.
 - R Decor template supports bouquets/hanging flowers/vases/bonsai/colour/material plus brand/price/availability. UI acceptance pending.
-- R POS-managed product/variant attributes, media, specifications, variants, related products, quick shopping and price per diaper. See current integration evidence; full UI acceptance pending.
-- R Manual visibility plus automatic unsellable hiding with manual hiding preserved on restock. See current integration evidence; full UI acceptance pending.
+- R POS-managed product/variant attributes, media, specifications, variants, related products, quick shopping and price per diaper.
+ See current integration evidence; full UI acceptance pending.
+- R Manual visibility plus automatic unsellable hiding with manual hiding preserved on restock.
+ See current integration evidence; full UI acceptance pending.
 - R Server price/discount/stock checks and new-order discount allocations. Full checkout acceptance pending.
-- R Repeat orders with current prices and stock. See current integration evidence; full UI acceptance pending.
+- R Repeat orders with current prices and stock.
+ See current integration evidence; full UI acceptance pending.
 - V Shared normalization for 07XXXXXXXX, 7XXXXXXXX, +947XXXXXXXX and 947XXXXXXXX; unit boundaries and authenticated alias lookup verified.
-- R POS-managed pages, sections/order/visibility, banners, offers, menus, video, social links, FAQs, policies, blogs and appearance. See current integration evidence; full UI acceptance pending.
-- R Draft, preview, publish and revision restore. See current integration evidence; full UI acceptance pending.
-- R Instagram, YouTube, TikTok and Facebook links/icons. See current integration evidence; full UI acceptance pending.
-- R Editable validated video/animation uploads, playback controls and static fallbacks. See current integration evidence; full UI acceptance pending.
-- R Layered premium visual design, perspective, lighting, depth, motion and transitions. See current integration evidence; full UI acceptance pending.
-- R Touch, keyboard, reduced motion, standard/enhanced/off modes, stable layouts and scrolling. See current integration evidence; full UI acceptance pending.
+- R POS-managed pages, sections/order/visibility, banners, offers, menus, video, social links, FAQs, policies, blogs and appearance.
+ See current integration evidence; full UI acceptance pending.
+- R Draft, preview, publish and revision restore.
+ See current integration evidence; full UI acceptance pending.
+- R Instagram, YouTube, TikTok and Facebook links/icons.
+ See current integration evidence; full UI acceptance pending.
+- R Editable validated video/animation uploads, playback controls and static fallbacks.
+ See current integration evidence; full UI acceptance pending.
+- R Layered premium visual design, perspective, lighting, depth, motion and transitions.
+ See current integration evidence; full UI acceptance pending.
+- R Touch, keyboard, reduced motion, standard/enhanced/off modes, stable layouts and scrolling.
+ See current integration evidence; full UI acceptance pending.
 - R WebP decoding/validation with private originals and transparency preservation verified by HTTP. Existing SEO/metadata/favicon/accessibility/optimized hero assets retained; published sitemap/robots wired through API and website dev proxy. Production reverse-proxy integration and browser acceptance pending.
 - B Actual browser loading/performance measurement remains unperformed under the existing browser automation safety restriction; build size and HTTP timing are not substitutes.
 
@@ -982,3 +994,26 @@ npm --prefix website run build
 - R VPS application of THIS follow-up remains pending. Do not use the uploaded4a0fbd5 code to record a deferral that only the new backend can enforce. First owner-review/commit/upload this candidate, extract matching code into the existing isolated rehearsal release and install locked dependencies without scripts. Do NOT rerun022–054: that isolated database is already upgraded. Create a NEW private reconciliation config with `environment:"isolated_rehearsal"`, explicit `socketPath`, `expected_datadir`, database and user. Run plan creation with the registered owner ID, explicit `--hold 9,64` and the owner evidence reason, review the private plan, then apply with its exact SHA256. Expected unchanged-source outcome:36 classified orders,2 held orders;37 payment labels classified and3 original payment rows deferred. These counts are expectations from owner evidence, not claimed VPS results. Re-run strict target/preflight checks and baseline check/record/retry; false financial-reconciliation completeness is expected and must not be concealed. Repeat recovery proof separately without overwriting this held copy. Any source/snapshot difference stops the procedure.
 - B Production release still needs that new restored-data proof plus owner acceptance of the visible operational/report restrictions. For any later live upgrade: freeze writers, take a fresh matched backup, install/build the matching reviewed backend/frontend, create a NEW production-bound reviewed plan during maintenance (never reuse the rehearsal plan), and resume only with the guard-bearing backend active. Production reconciliation CLI requires explicit `environment:"production"` and `--production-confirm DATABASE` in addition to the approved plan SHA. Do not deploy only the baseline-script change or run legacy013 wholesale. Existing recovery procedure applies; code rollback alone cannot undo classifications/audits or subsequent financial writes.
 - Preserved: committed checkpoints through4a0fbd5, product images, local-only `scripts/start-print-review.cjs` and `website/vite.config.js`. No stage/commit/push/merge/deploy, production connection, external message, or invented historical evidence. The final follow-up manifest/patch under ignored `.print-test` excludes all private configuration, credentials, databases, dumps, uploads and local helpers. Historical acceptance/test counts above remain dated evidence, superseded for this candidate by the current122/16 results.
+
+
+### Owner-entered opening inventory — 2026-11-30 (not a deployment approval)
+
+- Owner superseded historical batch selection with a forward-looking opening boundary. Parent `4bb68238c5eb302d5c6b0fadec8e3d5eb514bbc9` is unchanged. No staging, commit, push, production connection, maintenance or deployment was performed. Original images, private configuration and unrelated local edits are preserved.
+- V (local): migration 055 is schema-only plus `INSERT IGNORE inventory_cutover(id=1)`. It does not change existing business stock, batches, orders, customers, receipts, payments or supplier obligations. The reviewed upgrade includes 51 migration hashes and 90 target table contracts. Do not replay the full upgrade on an already upgraded restored database: the rehearsal tool applies only missing 055 to its disposable clone and refuses incompatible/partial effects.
+- V (local): owner-only Inventory opening UI/API activate a real current-date boundary, snapshot every legacy variant/batch/location with audit hashes, and retain all legacy receipt quantities, remaining balances, costs and dates. Activation does not zero product stock. Legacy batches are excluded from the new active pool by the recorded maximum batch ID. Each explicit owner entry journals its individual before/after stock value, quantity, observed date, optional exact count timestamp, movement evidence and cost evidence. No purchase, cash payment, supplier debt, stale-loss expense or historical COGS is created.
+- V (local): unentered items are unavailable, pending-cost quantities retain NULL cost and remain unavailable, stock reports disclose pending openings, unentered physical quantities are unknown rather than zero. Ready items alone can sell. Paused opening mode blocks writes except authenticated owner opening actions/login; resume explicitly acknowledges pending items stay unavailable. Entry requires the owner's count-to-boundary movement reconciliation attestation. The old November 29 CSV is preserved and cannot establish an exact count time or a new live boundary.
+- V (local): pending orders/active reservations block activation without cancellation or quantity changes. Resolve them explicitly before the real cutover. Pre-boundary returns cannot replenish legacy batches: use quarantine/disposal under existing financial-evidence rules. An inspected, cost-evidenced post-boundary return lot may enter a new active batch, retaining original paid/FIFO evidence. Pre-existing quarantine lots remain historical and cannot also be released into opening stock.
+- V (local): direct legacy chatbot order creation/cancellation is disabled after activation, with POS/website fallback. Chatbot stock queries hide unentered items. Existing financial holds and unknown historical costs/balances remain unresolved; opening inventory is not financial reconciliation.
+- Verification: backend 127/127; focused DB checks in ignored `.print-test/cutover-local-results.json`; guarded tool passed on `littora_fixture_openingtestmx2vetrp`, private output `.print-test/boundary-runner-mx2vetnl`; strict schema verification recorded false (no baseline writes), source checksums unchanged. Source copy preserves actual charset/collation, all column metadata and data checksums. MySQL explicit/default charset rendering is reproduced from hash-verified encoding hints; the baseline hash gate is unchanged, never bypassed. Focused read checks confirmed current FIFO quantities, pending availability/valuation disclosure and labelled legacy evidence. Both frontend builds passed; browser/physical hardware/provider acceptance is NOT claimed.
+- R: run `scripts/rehearse-inventory-boundary.cjs` against the recorded isolated restored source using explicit socket, actual UUID/datadir and owner inputs. It never mutates that source; trials append only to a new disposable clone. The runner requires `simulation_only:true`; supplied counts model a hypothetical future opening, never assert current live quantities or a reconciled movement bridge. It refuses executable DB objects, production targets, failed schema/hash checks, pending reservations/orders, and unavailable website-test prerequisites. Courier/WhatsApp/network/hardware actions are blocked. No synthetic customers, seed/reset scripts or fixtures are inserted by the owner-run tool. Anonymous trial bills/returns exist only in its disposable clone and must never be imported into production.
+- R: actual restored-data rehearsal, owner UI review, fresh matched cutover backup/count boundary and movement reconciliation remain prerequisites. Hardware/provider checks and unresolved warranty start-date policy are unchanged. Candidate `4bb6823` alone does not contain this follow-up.
+
+Owner-run sequence after rehearsal acceptance (production commands remain gated, not authorised by this note):
+1. Review/commit the follow-up manually, build/export an immutable release, and verify its exact hashes on VPS. Keep secrets, uploads, review inputs, clones, dumps and `.print-test` outside Git/release payload.
+2. Pause identified production writers only for a scheduled matched backup and timestamped count boundary. Capture actual database defaults, database/code/media/configuration and recovery state. Preserve/resume services through the existing separate-session recovery mechanism. The old November 29 backup cannot be treated as the new opening boundary.
+3. Restore the new backup to separate isolated storage/socket with events/networking/external jobs disabled. Apply only effects missing on that source under the reviewed schema procedure; retain actual defaults. Reapply historical financial holds only against freshly verified snapshots; do not reuse stale snapshot approvals or invent balances. Run strict baseline checks and the guarded opening rehearsal. Stop on any blocker; never import the rehearsal database into production.
+4. Only after those results pass: under a new explicit maintenance window and fresh recovery backup, apply reviewed missing production schema effects, record their verified effects through the reviewed baseline procedure, install the reviewed code/builds without overwriting uploads/private configuration, and start only the POS API initially. Do not run the generic migration runner on the unbaselined live database.
+5. Inventory → Owner opening inventory: activate today's boundary with the writers paused; enter saleable-pool packs excluding damaged/quarantine/expired goods, evidence each actual unit cost, keep unknown costs blank, record observed date and exact time only if known, and document count/movement reconciliation. No historical PO selection is required. Verify pending items are unavailable; explicitly resume ready items, then perform targeted login/history/Billing/website checks. Legacy chatbot checkout remains disabled after opening.
+6. Recovery: before new live transactions, restore the matched pre-change database/code/media/configuration together if the schema/code release must be rolled back (DDL is not transactionally reversible). After any new live transactions, stop writers and preserve another full snapshot; do not restore the earlier backup over new business activity. Reconciliation/recovery is then required. No automatic downgrade, bulk zeroing or test-data import is permitted.
+
+- Owner-reported restored-data result (2026-11-30): opening rehearsal passed at `/var/backups/babystore/20261129T043846Z/inventory-opening-rehearsal-20261130T062945Z`. This is owner-supplied execution evidence, not an agent production connection. The simulation-only release flag remains false by design. Fresh matched backup/live boundary, actual owner opening entries and remaining hardware/provider/browser limitations still apply; no production activation or deployment is recorded.

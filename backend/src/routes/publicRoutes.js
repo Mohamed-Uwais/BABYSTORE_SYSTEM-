@@ -24,7 +24,7 @@ router.get('/category-filters', async (req,res,next) => {
     const [rows] = await db.query(`SELECT va.attribute_values,pc.attribute_values AS product_values FROM product_variants pv
       LEFT JOIN website_variant_attributes va ON va.variant_id=pv.id
       JOIN products p ON p.id=pv.product_id LEFT JOIN website_product_content pc ON pc.product_id=p.id
-      WHERE p.category_id=? AND p.is_active=1 AND p.show_on_website=1 AND pv.is_active=1 AND (pv.current_stock-COALESCE((SELECT SUM(quantity) FROM website_stock_reservations WHERE variant_id=pv.id AND state='active'),0))>0`, [category.id]);
+      WHERE p.category_id=? AND p.is_active=1 AND p.show_on_website=1 AND pv.is_active=1 AND (${require('../services/inventoryBoundary').stockSQL('pv')}-COALESCE((SELECT SUM(quantity) FROM website_stock_reservations WHERE variant_id=pv.id AND state='active'),0))>0`, [category.id]);
     const decode=value=>typeof value==='string'?JSON.parse(value):value||{};
     res.json({success:true,data:definitions.map(def=>({...def,options:def.options.filter(option=>rows.some(row=>decode(def.scope==='product'?row.product_values:row.attribute_values)[def.key]?.includes(option)))})).filter(def=>def.options.length)});
   } catch(error) {next(error);}

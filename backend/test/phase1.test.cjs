@@ -80,6 +80,7 @@ function orderHarness({ stock = 10, failInsert = false, deducted = 0 } = {}) {
     rollback: async () => calls.push('rollback'), release: () => calls.push('release'), destroy: () => calls.push('destroy'),
     query: async (sql, params) => {
       calls.push({ sql, params });
+      if(sql.startsWith('SELECT * FROM inventory_cutover'))return [[{id:1,activated_at:null}]];
       if(sql.includes('AS reserved FROM website_stock_reservations'))return [[{reserved:0}]];
       if (sql.includes('GET_LOCK')) return [[{ acquired: 1 }]];
       if (sql.includes('RELEASE_LOCK')) return [[{ released: 1 }]];
@@ -89,6 +90,7 @@ function orderHarness({ stock = 10, failInsert = false, deducted = 0 } = {}) {
       if (sql.includes('maxNum')) return [[{ maxNum: 0 }]];
       if (sql.includes('INSERT INTO orders')) { if (failInsert) throw new Error('Injected insert failure'); return [{ insertId: 12 }]; }
       if (sql.includes('FROM orders WHERE id = ? FOR UPDATE')) return [[{ id: 12, status: 'pending' }]];
+      if(sql.startsWith('SELECT order_id FROM order_items'))return [[{order_id:12}]];
       if (sql.includes('FROM sale_batch_allocations a')) return [[{order_item_id:1,batch_id:1,quantity:2,returned_qty:0,unit_cost:20}]];
       if (sql.includes('SELECT oi.*')) return [[{ id: 1, variant_id: 1, quantity: 2, line_total: 100, unit_price: 50, fifo_cost_total:40 }]];
       if (sql.includes('AS already_returned')) return [[{ already_returned: 0 }]];
@@ -167,6 +169,7 @@ test('website checkout applies existing promotions and free delivery to the comm
   let submitted;
   const controller = load('../src/controllers/publicController.js', {
     '../config/db': {getConnection:async()=>({query:async()=>[[{acquired:1}]],release(){}}), query: async sql => {
+      if(sql.startsWith('SELECT * FROM inventory_cutover'))return [[{id:1,activated_at:null}]];
       if (sql.includes('SELECT pv.retail_price')) return [[{ retail_price: '100.00', discount_type: 'none', discount_value: 0, product_id: 1 }]];
       if (sql.includes('variant_price_tiers')) return [[]];
       if (sql.includes('expires_on')) return [[{quantity:0}]];

@@ -12,12 +12,16 @@ async function disposition(input,staff,key){return ops.run('return_disposition',
  const id=ops.integer(input.lot_id,'return lot',1),quantity=ops.integer(input.quantity,'quantity',1);u.date(input.business_date);if(!['release','dispose','supplier_return'].includes(input.action))throw Error('Choose an actual disposition');
  const [[identity]]=await db.query('SELECT variant_id,return_id FROM return_inventory_lots WHERE id=?',[id]);if(!identity)throw Error('Unknown return lot');if(identity.return_id){const [[r]]=await db.query('SELECT order_id FROM order_returns WHERE id=?',[identity.return_id]);await db.query('SELECT id FROM orders WHERE id=? FOR UPDATE',[r.order_id]);}
  await db.query('SELECT id FROM product_variants WHERE id=? FOR UPDATE',[identity.variant_id]);const [[lot]]=await db.query('SELECT * FROM return_inventory_lots WHERE id=? FOR UPDATE',[id]);if(quantity>Number(lot.quantity_remaining))throw Error('Disposition exceeds remaining lot quantity');
+ await require('../services/inventoryBoundary').assertCurrentLot(db,'return',id);
  const stock_hold=!lot.return_id&&!lot.unlinked_id;
  const [[creditFunding]]=await db.query("SELECT id FROM inventory_operations WHERE operation='credit_return_funding' AND JSON_EXTRACT(evidence,'$.return_id')=?",[lot.return_id]);
  let recognized_fifo_reversal=0,evidence_id=null;if(input.action==='release'){
+ await require('../services/inventoryBoundary').assertCurrentLot(db,'return',id);await require('../services/inventoryBoundary').assertReady(db,lot.variant_id);
  if(lot.unit_cost==null||!lot.batch_id)throw Error('Original FIFO cost/batch evidence is unknown; retain quarantine pending evidence');
  const [[batch]]=await db.query("SELECT DATE_FORMAT(expires_on,'%Y-%m-%d') expiry FROM stock_batches WHERE id=?",[lot.batch_id]);if(batch?.expiry&&batch.expiry<new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()))throw Error('Expired goods cannot be released for sale');
- await db.query('UPDATE stock_batches SET quantity_remaining=quantity_remaining+? WHERE id=?',[quantity,lot.batch_id]);await db.query('UPDATE product_variants SET current_stock=current_stock+? WHERE id=?',[quantity,lot.variant_id]);
+ const boundary=await require('../services/inventoryBoundary').state(db);
+ if(boundary.activated_at&&Number(lot.batch_id)<=Number(boundary.legacy_batch_max))await db.query('INSERT INTO stock_batches(variant_id,quantity_received,quantity_remaining,unit_cost,batch_reference) VALUES(?,0,?,?,?)',[lot.variant_id,quantity,lot.unit_cost,'Inspected pre-cutover return; lot '+id+'; operation '+op]);
+ else await db.query('UPDATE stock_batches SET quantity_remaining=quantity_remaining+? WHERE id=?',[quantity,lot.batch_id]);await db.query('UPDATE product_variants SET current_stock=current_stock+? WHERE id=?',[quantity,lot.variant_id]);
  const [[e]]=await db.query('SELECT e.* FROM refund_payment_evidence e WHERE e.return_id=? AND NOT EXISTS(SELECT 1 FROM refund_payment_reversals v WHERE v.evidence_id=e.id)',[lot.return_id]);
  const [prior]=await db.query("SELECT evidence FROM inventory_operations WHERE operation='return_disposition' AND id<>?",[op]);let previously=0,allocated=0;for(const p of prior){const x=typeof p.evidence==='string'?JSON.parse(p.evidence):p.evidence;if(x.lot_id===id&&x.action==='release'){previously+=x.quantity;allocated+=Math.round(Number(x.recognized_fifo_reversal||0)*100);}}
  const snapshot=typeof e?.evidence==='string'?JSON.parse(e.evidence):e?.evidence;

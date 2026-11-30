@@ -100,16 +100,16 @@ async function main(){
    for(const file of ['018_website_studio.sql','019_category_filters.sql','020_website_product_content.sql','021_website_reservations.sql']){
      const bytes=execFile('git',['--no-pager','show','codex/phase1-integration:database/migrations/'+file],{cwd:root});results.files.push({file:'preserved branch codex/phase1-integration:database/migrations/'+file,sha256:sha(bytes),rehearsal:'reviewed preserved source; selectively integrated as renumbered 045–048'});
    }
-   tests.push('Applied 022–054 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt');
+   tests.push('Applied 022–055 including partial-existing 032 and existing-effect 042; preserved richer quotation enum and TEXT excerpt');
    const [columns]=await db.query('SELECT TABLE_NAME table_name,COLUMN_NAME column_name,COLUMN_TYPE column_type,IS_NULLABLE nullable,COLUMN_DEFAULT default_value FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=? ORDER BY TABLE_NAME,ORDINAL_POSITION',[target]);
    results.upgraded_columns=columns;
    const [[preserved]]=await db.query("SELECT v.cost_price,v.current_stock,b.unit_cost,i.cost_price_snapshot,i.fifo_cost_total,i.refund_paid_amount,q.status,s.store_name FROM product_variants v JOIN stock_batches b ON b.variant_id=v.id JOIN order_items i ON i.variant_id=v.id JOIN quotations q ON q.id=1 JOIN store_settings s ON s.id=1 WHERE v.id=1");
    assert.equal(Number(preserved.cost_price),0);assert.equal(Number(preserved.unit_cost),0);assert.equal(preserved.current_stock,3);assert.equal(preserved.fifo_cost_total,null);assert.equal(preserved.refund_paid_amount,null);assert.equal(preserved.status,'rejected');assert.equal(preserved.store_name,'Preserved synthetic store');
    tests.push('Synthetic pre-upgrade stock, zero costs, settings and richer quotation status preserved; unknown historical allocation fields remain NULL');
 
-   results.expected_schema=[];
+   results.expected_schema=[];results.clone_encoding_hints={};
    const [tables]=await db.query('SHOW TABLES');
-   for(const row of tables){const table=Object.values(row)[0];const [[definition]]=await db.query('SHOW CREATE TABLE `'+table+'`');results.expected_schema.push({table,sha256:sha(normalized(definition['Create Table']))});}
+   for(const row of tables){const table=Object.values(row)[0];const [[definition]]=await db.query('SHOW CREATE TABLE `'+table+'`');const ddl=definition['Create Table'];results.expected_schema.push({table,sha256:sha(normalized(ddl))});results.clone_encoding_hints[table]=Object.fromEntries(ddl.split('\n').filter(l=>/^\s*`/.test(l)&&/COLLATE|CHARACTER SET/.test(l)).map(l=>[l.match(/`([^`]+)`/)[1],/CHARACTER SET/.test(l)]));}
    results.expected_schema.sort((a,b)=>a.table.localeCompare(b.table));
    assert.ok(columns.some(c=>c.table_name==='quotations'&&c.column_name==='updated_at'));
    assert.ok(columns.find(c=>c.table_name==='quotations'&&c.column_name==='status').column_type.includes("'rejected'"));

@@ -23,7 +23,7 @@ async function createPO({ supplier_id, created_by, items, submission_key, invoic
     const [[lock]] = await connection.query("SELECT GET_LOCK('littora:po-number', 10) AS acquired");
     if (Number(lock.acquired) !== 1) throw new Error('Purchase order creation is busy. Please try again.');
     locked = true;
-    await connection.beginTransaction();
+    await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
     transactionStarted = true;
 
     let hash=null;
@@ -135,7 +135,7 @@ async function updatePO(id, { supplier_id, items }) {
 
   const connection = await db.getConnection();
   try {
-    await connection.beginTransaction();
+    await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
 
     const [[locked]] = await connection.query('SELECT status FROM purchase_orders WHERE id=? FOR UPDATE',[id]);
     if (locked?.status !== 'placed') throw Error('Reload the purchase order before editing');
@@ -181,7 +181,7 @@ async function markPaid(id, { transport_charge = 0, items }) {
 
   const connection = await db.getConnection();
   try {
-    await connection.beginTransaction();
+    await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
     const [[locked]]=await connection.query('SELECT status FROM purchase_orders WHERE id=? FOR UPDATE',[id]);
     if(locked.status!=='placed')throw Error('Purchase order status changed. Reload before editing costs.');
     if(!Number.isFinite(Number(transport_charge)) || Number(transport_charge)<0)throw Error('Transport charge must be nonnegative');
@@ -237,7 +237,7 @@ async function markShipped(id) {
 async function markReceived(id, { created_by, targets, charges=[], preview=false, exceptions={},reason,submission_key } = {}) {
   const connection = await db.getConnection();
   try {
-    await connection.beginTransaction();
+    await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
     const [[po]] = await connection.query('SELECT id, status, finance_tracked,transport_charge FROM purchase_orders WHERE id = ? FOR UPDATE', [id]);
     if (!po) throw new Error('Purchase order not found');
     const requestHash=require('crypto').createHash('sha256').update(JSON.stringify({id:String(id),targets,charges,exceptions,reason,created_by})).digest('hex');
@@ -301,7 +301,7 @@ async function markReceived(id, { created_by, targets, charges=[], preview=false
       const {incoming, totalCents} = item;
       const good=item.saleable_incoming,goodCents=incoming?Math.round(totalCents*good/incoming):0,damagedCents=totalCents-goodCents;
       for(const [qty,cents] of [[item.damaged_incoming,damagedCents],[item.shortage_incoming,null]]){if(!qty)continue;const disposition=cents===null?'shortage':'quarantine',lower=cents===null?null:Math.floor(cents/qty),high=cents===null?0:cents%qty;for(const [q,c] of [[qty-high,lower],[high,lower===null?null:lower+1]])if(q)await connection.query('INSERT INTO purchase_receipt_exceptions(purchase_order_item_id,operation_id,disposition,quantity,quantity_remaining,unit_cost) VALUES(?,?,?,?,?,?)',[item.id,operationId,disposition,q,disposition==='quarantine'?q:0,c===null?null:c/100]);}
-      if(!good)continue;
+      if(!good)continue;await require('../services/inventoryBoundary').assertReady(connection,item.variant_id);
       const lower=Math.floor(goodCents/good),higherUnits=goodCents%good;
       for(const [qty,cost] of [[good-higherUnits,lower],[higherUnits,lower+1]]){
         if(qty)await connection.query('INSERT INTO stock_batches (variant_id,purchase_order_id,purchase_order_item_id,quantity_received,quantity_remaining,unit_cost) VALUES(?,?,?,?,?,?)',
@@ -340,7 +340,7 @@ async function updatePaidPO(id, { transport_charge, items }) {
   const totalQty = po.items.reduce((sum, i) => sum + i.quantity, 0);
   const connection = await db.getConnection();
   try {
-    await connection.beginTransaction();
+    await connection.beginTransaction(); await require('../services/inventoryBoundary').lock(connection);
     const [[locked]]=await connection.query('SELECT status FROM purchase_orders WHERE id=? FOR UPDATE',[id]);
     if(locked.status!=='paid')throw Error('Purchase order status changed. Reload before editing costs.');
     if(!Number.isFinite(Number(transport_charge)) || Number(transport_charge)<0)throw Error('Transport charge must be nonnegative');

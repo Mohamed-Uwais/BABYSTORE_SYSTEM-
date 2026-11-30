@@ -1,6 +1,7 @@
 // Every caller must lock the product_variants row first. This serializes shop
 // sales, website holds, acceptance and adjustments on the same stock record.
 async function reserved(connection,variantId,excludingOrder=0){
+  await require('./inventoryBoundary').assertReady(connection,variantId);
   const [[row]]=await connection.query(`SELECT COALESCE(SUM(quantity),0) AS reserved FROM website_stock_reservations
     WHERE variant_id=? AND state='active' AND order_id<>? FOR UPDATE`,[variantId,excludingOrder]);
   return Number(row?.reserved)||0;

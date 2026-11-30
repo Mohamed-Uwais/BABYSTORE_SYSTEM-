@@ -1,6 +1,7 @@
 import {ReturnStockControls,ArchivesAndReferences} from '../components/ReleaseControls';
 import {WarrantyEditor} from '../components/Warranty';
 import StockControls from '../components/StockControls';
+import InventoryOpening from '../components/InventoryOpening';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import client from '../api/client';
@@ -208,7 +209,7 @@ export default function Inventory() {
   const [viewMode, setViewMode] = useState('grid');
   const [detailVariant, setDetailVariant] = useState(null);
 
-  useEffect(() => { loadAll(); }, []);
+  useEffect(() => { loadAll(); const refresh=()=>loadAll();window.addEventListener('inventory-opening-updated',refresh);return()=>window.removeEventListener('inventory-opening-updated',refresh); }, []);
 
   async function loadAll() {
     setLoading(true);
@@ -283,7 +284,7 @@ export default function Inventory() {
         <div className="mx-auto max-w-5xl space-y-6">
           <div className="flex flex-wrap gap-3"><label>Category<select value={inventoryFilters.category} onChange={e=>setInventoryFilters({...inventoryFilters,category:e.target.value})}><option value="">All categories</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Brand<select value={inventoryFilters.brand} onChange={e=>setInventoryFilters({...inventoryFilters,brand:e.target.value})}><option value="">All brands</option>{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label><input type="checkbox" checked={inventoryFilters.low} onChange={e=>setInventoryFilters({...inventoryFilters,low:e.target.checked})}/>Low pool stock</label><label>Website<select value={inventoryFilters.visibility} onChange={e=>setInventoryFilters({...inventoryFilters,visibility:e.target.value})}><option value="">All visibility</option><option value="shown">Manually shown</option><option value="hidden">Manually hidden</option></select></label><label>Sort<select value={inventoryFilters.sort} onChange={e=>setInventoryFilters({...inventoryFilters,sort:e.target.value})}><option value="name">Name</option><option value="price">Selling price</option>{ownerAccess&&<><option value="sales">Net units in bill period</option><option value="margin">FIFO gross profit in bill period</option></>}</select></label><button onClick={()=>setInventoryFilters({category:'',brand:'',low:false,visibility:'',sort:'name'})}>Clear inventory filters</button></div>
           {ownerAccess&&<div><label>Bill dates from<input type="date" value={metricDates.from} onChange={e=>setMetricDates({...metricDates,from:e.target.value})}/></label><label>To<input type="date" value={metricDates.to} onChange={e=>setMetricDates({...metricDates,to:e.target.value})}/></label><p>{performance?.basis}</p></div>}
-          <StockControls/>          <ReturnStockControls/><ArchivesAndReferences/>
+          <InventoryOpening/><StockControls/>          <ReturnStockControls/><ArchivesAndReferences/>
 
           <p className="text-sm text-slate-500">Product stock below is the saleable pool, including reserved units and excluding quarantine. Use Stock controls for physical, reserved and available sellable totals. Counts and adjustments must exclude quarantined goods.</p>
           <div className="flex items-center justify-between">
@@ -378,7 +379,7 @@ export default function Inventory() {
                       <div className="mt-2 flex items-center justify-between">
                         <span className="font-mono text-sm font-semibold text-slate-900 dark:text-white">{money(v.retail_price)}</span>
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${stockColor}`}>
-                          {v.current_stock <= 0 ? 'Out of Stock' : `${v.current_stock} left`}
+                          {v.opening_message || (v.current_stock <= 0 ? 'Out of Stock' : `${v.current_stock} left`)}
                         </span>
                       </div>
                     </div>

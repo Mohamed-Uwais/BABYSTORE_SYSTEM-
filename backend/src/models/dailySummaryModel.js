@@ -82,7 +82,7 @@ async function getDailySummary(date) {
 
   // 7. Stock alerts (items that crossed threshold today)
   const [stockAlerts] = await db.query(`
-    SELECT pv.id, pv.sku, pv.variant_label, pv.current_stock, pv.low_stock_threshold,
+    SELECT pv.id, pv.sku, pv.variant_label, ${require('../services/inventoryBoundary').stockSQL('pv')} current_stock, pv.low_stock_threshold,
            p.name AS product_name
     FROM product_variants pv
     JOIN products p ON p.id = pv.product_id

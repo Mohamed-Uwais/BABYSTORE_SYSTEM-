@@ -1,7 +1,8 @@
 async function consume(connection, itemId, variantId, quantity) {
+  await require('../services/inventoryBoundary').assertReady(connection,variantId);
   const [[variant]] = await connection.query('SELECT current_stock FROM product_variants WHERE id = ? FOR UPDATE',[variantId]);
   const [batches] = await connection.query(
-    "SELECT id,quantity_remaining,unit_cost,DATE_FORMAT(expires_on,'%Y-%m-%d') expiry_date FROM stock_batches WHERE variant_id=? AND quantity_remaining>0 ORDER BY received_at,id FOR UPDATE",[variantId]);
+    `SELECT id,quantity_remaining,unit_cost,DATE_FORMAT(expires_on,'%Y-%m-%d') expiry_date FROM stock_batches WHERE variant_id=? AND quantity_remaining>0 AND ${require('../services/inventoryBoundary').batchSQL()} ORDER BY received_at,id FOR UPDATE`,[variantId]);
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Colombo'}).format(new Date()),eligible=batches.filter(b=>!b.expiry_date||b.expiry_date>=today);
   if (eligible.some(batch=>batch.unit_cost==null) || batches.reduce((n,b)=>n+Number(b.quantity_remaining),0)!==Number(variant.current_stock)) {
     throw Error('Physical stock and costed receipt batches need reconciliation before sale');
@@ -28,6 +29,7 @@ async function returnCost(connection,item,quantity,restock,returnId,disposition)
     if(disposition==='quarantine')await connection.query('INSERT INTO return_inventory_lots(return_id,variant_id,quantity,quantity_remaining) VALUES(?,?,?,?)',[returnId,item.variant_id,quantity,quantity]);
     return;
   }
+  if(restock){const [[original]]=await connection.query('SELECT order_id FROM order_items WHERE id=?',[item.id]);await require('../services/inventoryBoundary').assertCurrentOrder(connection,original.order_id);await require('../services/inventoryBoundary').assertReady(connection,item.variant_id);}
   const [rows]=await connection.query("SELECT a.*,DATE_FORMAT(b.expires_on,'%Y-%m-%d') expiry_date FROM sale_batch_allocations a JOIN stock_batches b ON b.id=a.batch_id WHERE a.order_item_id=? ORDER BY b.received_at,b.id FOR UPDATE",[item.id]);
   let left=Number(quantity),cost=0;
   for(const row of rows){

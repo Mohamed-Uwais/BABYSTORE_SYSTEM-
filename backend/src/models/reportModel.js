@@ -119,7 +119,7 @@ async function purchaseReport({ from, to, supplier_id, status }) {
 
 async function stockReport({ low_only, category_id, brand_id, sort_by }) {
   let query = `
-    SELECT pv.id AS variant_id, pv.sku, pv.variant_label, pv.current_stock, pv.retail_price, pv.cost_price,
+    SELECT pv.id AS variant_id, pv.sku, pv.variant_label, ${require('../services/inventoryBoundary').stockSQL('pv')} current_stock, pv.retail_price, pv.cost_price,
            pv.weight_grams,
            COALESCE(pv.low_stock_threshold, p.low_stock_threshold) AS threshold,
            p.id AS product_id, p.name AS product_name, p.category_id, p.brand_id,
@@ -134,27 +134,28 @@ async function stockReport({ low_only, category_id, brand_id, sort_by }) {
   const params = [];
 
   if (low_only === 'true') {
-    query += ' AND pv.current_stock <= COALESCE(pv.low_stock_threshold, p.low_stock_threshold)';
+    query += ` AND ${require('../services/inventoryBoundary').stockSQL('pv')} <= COALESCE(pv.low_stock_threshold, p.low_stock_threshold)`;
   }
   if (category_id) { query += ' AND p.category_id = ?'; params.push(category_id); }
   if (brand_id) { query += ' AND p.brand_id = ?'; params.push(brand_id); }
 
-  if (sort_by === 'stock_asc') query += ' ORDER BY pv.current_stock ASC';
+  if (sort_by === 'stock_asc') query += ' ORDER BY current_stock ASC';
   else if (sort_by === 'name') query += ' ORDER BY p.name ASC, pv.variant_label ASC';
   else if (sort_by === 'last_movement') query += ' ORDER BY last_movement DESC';
-  else query += ' ORDER BY pv.current_stock ASC';
+  else query += ' ORDER BY current_stock ASC';
 
   const [variants] = await db.query(query, params);
 
   const [[valuation]] = await db.query(`
-    SELECT COALESCE(SUM(pv.current_stock * pv.retail_price), 0) AS total_retail_value,
-           IF(NOT EXISTS(SELECT 1 FROM product_variants v JOIN products p2 ON p2.id=v.product_id WHERE v.is_active=1 AND p2.is_active=1 AND v.current_stock<>(SELECT COALESCE(SUM(b.quantity_remaining),0) FROM stock_batches b WHERE b.variant_id=v.id)) AND NOT EXISTS(SELECT 1 FROM stock_batches b JOIN product_variants v ON v.id=b.variant_id JOIN products p2 ON p2.id=v.product_id WHERE v.is_active=1 AND p2.is_active=1 AND b.quantity_remaining>0 AND b.unit_cost IS NULL),(SELECT COALESCE(SUM(b.quantity_remaining*b.unit_cost),0) FROM stock_batches b JOIN product_variants v ON v.id=b.variant_id JOIN products p2 ON p2.id=v.product_id WHERE v.is_active=1 AND p2.is_active=1),NULL) AS total_cost_value
+    SELECT COALESCE(SUM(${require('../services/inventoryBoundary').stockSQL('pv')} * pv.retail_price), 0) AS total_retail_value,
+           (SELECT COUNT(*) FROM product_variants pending WHERE pending.is_active=1 AND NOT ${require('../services/inventoryBoundary').readySQL('pending')}) AS inventory_opening_pending,
+           IF(NOT EXISTS(SELECT 1 FROM product_variants v JOIN products p2 ON p2.id=v.product_id WHERE v.is_active=1 AND p2.is_active=1 AND ${require('../services/inventoryBoundary').readySQL('v')} AND v.current_stock<>(SELECT COALESCE(SUM(b.quantity_remaining),0) FROM stock_batches b WHERE b.variant_id=v.id AND ${require('../services/inventoryBoundary').batchSQL('b')})) AND NOT EXISTS(SELECT 1 FROM stock_batches b JOIN product_variants v ON v.id=b.variant_id JOIN products p2 ON p2.id=v.product_id WHERE v.is_active=1 AND p2.is_active=1 AND ${require('../services/inventoryBoundary').batchSQL('b')} AND b.quantity_remaining>0 AND b.unit_cost IS NULL),(SELECT COALESCE(SUM(b.quantity_remaining*b.unit_cost),0) FROM stock_batches b JOIN product_variants v ON v.id=b.variant_id JOIN products p2 ON p2.id=v.product_id WHERE v.is_active=1 AND p2.is_active=1 AND ${require('../services/inventoryBoundary').batchSQL('b')}),NULL) AS total_cost_value
     FROM product_variants pv
     JOIN products p ON p.id = pv.product_id
     WHERE pv.is_active = TRUE AND p.is_active = TRUE
   `);
 
-  return { variants, valuation, valuation_basis:'Remaining evidenced FIFO pool cost; excludes separately held quarantine. Missing costs or undocumented stock make cost valuation unresolved. Retail value uses current catalogue prices.' };
+  return { variants:await require('../services/inventoryBoundary').decorate(db,variants), valuation, valuation_basis:'Remaining evidenced FIFO pool cost; excludes separately held quarantine. Missing costs or undocumented stock make cost valuation unresolved. Retail value uses current catalogue prices.' };
 }
 
 async function customerReport() {

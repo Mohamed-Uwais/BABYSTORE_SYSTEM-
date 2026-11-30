@@ -13,6 +13,8 @@ async function createOrder({ channel, customerId, items, paymentMethod, delivery
     if (Number(lock.acquired) !== 1) throw new Error('Checkout is busy. Please retry.');
     numberLock = true;
     await conn.beginTransaction();
+    await require('../../../backend/src/services/inventoryBoundary').lock(conn);
+    if((await require('../../../backend/src/services/inventoryBoundary').state(conn)).activated_at)throw Error('Chatbot inventory writes are unavailable after opening cutover. Use the POS or website workflow; no stock was changed.');
 
     const quantities = new Map();
     for (const item of items) quantities.set(item.variant_id, (quantities.get(item.variant_id) || 0) + item.quantity);
@@ -131,6 +133,8 @@ async function cancelOrder(orderNumber) {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
+    await require('../../../backend/src/services/inventoryBoundary').lock(conn);
+    if((await require('../../../backend/src/services/inventoryBoundary').state(conn)).activated_at)throw Error('Chatbot inventory writes are unavailable after opening cutover. Use the POS or website workflow; no stock was changed.');
     const [[order]] = await conn.query('SELECT id, status FROM orders WHERE order_number = ? FOR UPDATE', [orderNumber]);
     if (!order) { await conn.rollback(); return { success: false, message: 'Order not found' }; }
     if (['shipped', 'delivered', 'completed', 'cancelled', 'refunded', 'partially_refunded'].includes(order.status)) {

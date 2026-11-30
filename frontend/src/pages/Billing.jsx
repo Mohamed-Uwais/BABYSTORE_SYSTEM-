@@ -1013,7 +1013,7 @@ export default function Billing() {
           {search && <div id="billing-results" role="listbox" className="max-h-56 overflow-auto border-b">
             {filteredProducts.map((p,i)=><button key={p.variant_id} role="option" id={'result-'+i} aria-selected={i===activeResult} disabled={p.current_stock<=0}
               className={'block w-full px-4 py-2 text-left disabled:opacity-50 '+(i===activeResult?'bg-brand-100 dark:bg-slate-700':'')}
-              onClick={()=>chooseVariant(p)}>{p.name} · {p.variant_label} · {p.sku} · {money(wholesaleMode && Number(p.wholesale_price)>0?p.wholesale_price:p.retail_price)} · {p.current_stock} available{p.price_tiers?.map(t=>` · ${t.min_quantity} for ${money(t.tier_price)}`).join('')}</button>)}
+              onClick={()=>chooseVariant(p)}>{p.name} · {p.variant_label} · {p.sku} · {money(wholesaleMode && Number(p.wholesale_price)>0?p.wholesale_price:p.retail_price)} · {p.opening_message || `${p.current_stock} available`}{p.price_tiers?.map(t=>` · ${t.min_quantity} for ${money(t.tier_price)}`).join('')}</button>)}
             {!filteredProducts.length && <p className="p-3">{loadingProducts?'Loading variants…':'No matching variants'}</p>}
           </div>}
           <button className="mx-4 text-sm underline" onClick={()=>setShowShortcuts(true)}>Keyboard shortcuts</button>
