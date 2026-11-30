@@ -28,7 +28,7 @@ async function main() {
     // Legacy fixtures require the explicit isolated scratch runner.
     const allowedEnv = ['SystemRoot','TEMP','TMP','PATH'];
     for(const key of Object.keys(process.env)) if(!allowedEnv.some(k=>k.toLowerCase()===key.toLowerCase())) delete process.env[key];
-    Object.assign(process.env,{PORT:'15222',PRINT_REVIEW:'1',DB_HOST:dbOpts.host,DB_PORT:'13323',DB_NAME:dbName,DB_USER:'print_app',DB_PASSWORD:password,JWT_SECRET:crypto.randomBytes(40).toString('hex')});
+    Object.assign(process.env,{PORT:'15222',PRINT_REVIEW:'1',WEBSITE_STUDIO_ENABLED:'true',PUBLIC_URL:'http://127.0.0.1:15223',DB_HOST:dbOpts.host,DB_PORT:'13323',DB_NAME:dbName,DB_USER:'print_app',DB_PASSWORD:password,JWT_SECRET:crypto.randomBytes(40).toString('hex')});
   } finally {await db.end()}
   const net=require('node:net');
   const connect=net.Socket.prototype.connect;

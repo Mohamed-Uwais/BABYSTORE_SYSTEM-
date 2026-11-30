@@ -24,14 +24,14 @@ export default defineConfig({
   server: {
     port: 5174,
     proxy: {
-      '/sitemap.xml': {target: 'http://localhost:5001'},
-      '/robots.txt': {target: 'http://localhost:5001'},
+      '/sitemap.xml': {target: process.env.LITTORA_REVIEW === '1' ? 'http://127.0.0.1:15222' : 'http://localhost:5001'},
+      '/robots.txt': {target: process.env.LITTORA_REVIEW === '1' ? 'http://127.0.0.1:15222' : 'http://localhost:5001'},
       '/api': {
-        target: 'http://localhost:5001',
+        target: process.env.LITTORA_REVIEW === '1' ? 'http://127.0.0.1:15222' : 'http://localhost:5001',
         changeOrigin: true,
       },
       '/uploads': {
-        target: 'http://localhost:5001',
+        target: process.env.LITTORA_REVIEW === '1' ? 'http://127.0.0.1:15222' : 'http://localhost:5001',
         changeOrigin: true,
       },
     },
