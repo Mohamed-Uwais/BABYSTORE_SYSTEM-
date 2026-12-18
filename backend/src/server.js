@@ -26,6 +26,7 @@ const koombiyoRoutes = require('./routes/koombiyoRoutes');
 const quotationRoutes = require('./routes/quotationRoutes');
 const settlementRoutes = require('./routes/settlementRoutes');
 const expenseRoutes = require('./routes/expenseRoutes');
+const printProfileRoutes = require('./routes/printProfileRoutes');
 const koombiyoController = require('./controllers/koombiyoController');
 const courierController = require('./controllers/courierController');
 const userController = require('./controllers/userController');
@@ -79,6 +80,7 @@ app.use('/api/suppliers', protect, requirePermission('purchasing'), supplierRout
 app.use('/api/purchase-orders', protect, requirePermission('purchasing'), purchaseOrderRoutes);
 app.use('/api/catalog', protect, requirePermission('inventory'), catalogRoutes);
 app.use('/api/inventory', protect, requirePermission('inventory'), inventoryRoutes);
+app.use('/api/print-profiles', protect, printProfileRoutes);
 app.use('/api/settings', protect, (req, res, next) => {
   if (req.method === 'GET' && req.path === '/') return next(); // Receipt/store metadata is needed by cashiers.
   return requirePermission('settings')(req, res, next);

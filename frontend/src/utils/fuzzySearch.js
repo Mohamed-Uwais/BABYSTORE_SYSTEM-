@@ -52,7 +52,7 @@ export function fuzzySearchProducts(products, query) {
     const sku = (p.sku || '').toLowerCase();
     const name = (p.name || p.product_name || '').toLowerCase();
     const label = (p.variant_label || '').toLowerCase();
-    const barcode = (p.barcode || '').toLowerCase();
+    const barcode = `${p.barcode || ''} ${p.barcode_value || ''}`.trim().toLowerCase();
     const fullText = `${name} ${label} ${sku} ${barcode}`;
 
     let rank = 4;

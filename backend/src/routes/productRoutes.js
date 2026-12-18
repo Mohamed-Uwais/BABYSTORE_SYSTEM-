@@ -3,6 +3,8 @@ const router = express.Router();
 const productController = require('../controllers/productController');
 const { upload } = require('../middleware/uploadMiddleware');
 
+router.use('/variants', require('./barcodeValueRoutes'));
+
 router.get('/low-stock', productController.lowStock);
 router.get('/', productController.listProducts);
 router.get('/:id', productController.getProduct);

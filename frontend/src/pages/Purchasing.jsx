@@ -62,7 +62,7 @@ export default function Purchasing() {
 
   const handlePoScan = useCallback((code) => {
     const scanned = String(code).trim();
-    const match = productsRef.current.find((p) => p.barcode && String(p.barcode).trim() === scanned);
+    const match = productsRef.current.find((p) => String(p.barcode || p.sku).trim() === scanned || p.sku === scanned || String(p.barcode_value || '') === scanned);
     if (!match) { setScanMessage({ type: 'error', text: `Barcode not recognized: ${scanned}` }); return; }
     setPoItems((prev) => {
       const existing = prev.find((l) => l.variant_id === match.variant_id);

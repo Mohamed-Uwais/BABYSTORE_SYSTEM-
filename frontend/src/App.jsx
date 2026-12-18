@@ -20,6 +20,7 @@ const Quotations = lazy(() => import('./pages/Quotations'));
 const WebsiteContent = lazy(() => import('./pages/WebsiteContent'));
 const DataHealth = lazy(() => import('./pages/DataHealth'));
 const Expenses = lazy(() => import('./pages/Expenses'));
+const PrintLabels = lazy(() => import('./pages/PrintLabels'));
 import PermissionRoute from './components/PermissionRoute';
 import Sidebar from './components/Sidebar';
 import { useAuth } from './context/AuthContext';
@@ -73,6 +74,7 @@ export default function App() {
           <Route path="/orders" element={<PermissionRoute permission="orders"><Orders /></PermissionRoute>} />
           <Route path="/customers" element={<PermissionRoute permission="customers"><Customers /></PermissionRoute>} />
           <Route path="/settings" element={<PermissionRoute permission="settings"><Settings /></PermissionRoute>} />
+          <Route path="/settings/print" element={<PermissionRoute permission="settings"><PrintLabels /></PermissionRoute>} />
           <Route path="/settings/content" element={<PermissionRoute permission="settings"><WebsiteContent /></PermissionRoute>} />
           <Route path="/settings/data-health" element={<PermissionRoute permission="settings"><DataHealth /></PermissionRoute>} />
           <Route path="/reports" element={<PermissionRoute permission="reports"><Reports /></PermissionRoute>} />

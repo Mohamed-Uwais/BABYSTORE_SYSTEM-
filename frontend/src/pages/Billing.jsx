@@ -5,6 +5,7 @@ import client from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import BarcodeScanner from '../components/LazyBarcodeScanner';
+import { BILL_NUMBER, findScannedBill, useBillScanGuard } from '../print/billScan';
 import Receipt from '../components/Receipt';
 import Quotation from '../components/Quotation';
 import PageWrapper from '../components/PageWrapper';
@@ -235,11 +236,14 @@ export default function Billing() {
     });
   }
 
+  const billNotice = (number) => ({ type: 'error', text: `${number} is a bill number. Open Returns to view it; the cart was not changed.` });
+  useBillScanGuard(!returnModalOpen, (number) => toast.error(billNotice(number).text));
   const addToCartRef = useRef(addToCart);
   addToCartRef.current = addToCart;
   const handleScan = useCallback((code) => {
     const scanned = String(code).trim();
-    const match = productsRef.current.find((p) => p.barcode && String(p.barcode).trim() === scanned);
+    if (BILL_NUMBER.test(scanned)) { setScanMessage(billNotice(scanned)); return; }
+    const match = productsRef.current.find((p) => String(p.barcode || p.sku).trim() === scanned || p.sku === scanned || String(p.barcode_value || '') === scanned);
 
     if (!match) {
       setScanMessage({ type: 'error', text: `Barcode not recognized: ${scanned}` });
@@ -280,7 +284,11 @@ export default function Billing() {
     setReturnSearching(true);
     try {
       const r = await client.get(`/orders/search-for-return?q=${encodeURIComponent(returnSearch.trim())}`);
-      setReturnSearchResults(r.data.data || []);
+      const found = r.data.data || [];
+      setReturnSearchResults(found);
+      // A full bill number (typed or scanned) opens that bill straight away.
+      const bill = findScannedBill(returnSearch, found);
+      if (bill) await selectReturnOrder(bill);
     } catch { setReturnSearchResults([]); }
     finally { setReturnSearching(false); }
   }
@@ -1692,7 +1700,7 @@ export default function Billing() {
               {!returnOrder ? (
                 <>
                   <div className="flex gap-2 mb-3">
-                    <input type="text" value={returnSearch} onChange={e => setReturnSearch(e.target.value)}
+                    <input autoFocus type="text" value={returnSearch} onChange={e => setReturnSearch(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && searchReturnOrders()}
                       placeholder="Search by order number or phone..."
                       className="flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white" autoFocus />

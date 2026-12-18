@@ -329,6 +329,9 @@ async function getOrderById(id) {
      WHERE r.order_id = ?`, [id]
   );
 
+  const [[loyalty]]=await db.query("SELECT COALESCE(SUM(CASE WHEN entry_type='points_earned' THEN points_delta END),0) earned, COALESCE(-SUM(CASE WHEN entry_type='points_redeemed' THEN points_delta END),0) redeemed FROM customer_ledger WHERE reference_type='order' AND reference_id=?",[id]);
+  order.loyalty={earned:Number(loyalty?.earned||0),redeemed:Number(loyalty?.redeemed||0)};
+
   return { ...order, items, payments, delivery: delivery[0] || null, returns };
 }
 

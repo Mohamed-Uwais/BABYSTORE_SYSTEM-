@@ -27,6 +27,7 @@ const ZONE_2 = [
 
 const ZONE_3 = [
   { to: '/settings', label: 'Store Details', perm: 'settings', icon: 'store' },
+  { to: '/settings/print', label: 'Print & Labels', perm: 'settings', icon: 'store' },
   { to: '/settings/content', label: 'Website Content', perm: 'settings', icon: 'globe' },
   { to: '/settings/data-health', label: 'Data Health', perm: 'settings', icon: 'health' },
 ];

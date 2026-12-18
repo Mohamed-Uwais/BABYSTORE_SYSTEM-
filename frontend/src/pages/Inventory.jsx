@@ -612,6 +612,7 @@ function EditVariantDrawer({ variant, onClose, onSaved }) {
     variant_label: variant.variant_label || '',
     sku: variant.sku || '',
     barcode: variant.barcode || '',
+    barcode_value: variant.barcode_value ?? '',
     cost_price: variant.cost_price || 0,
     wholesale_price: variant.wholesale_price || 0,
     retail_price: variant.retail_price || 0,
@@ -652,6 +653,10 @@ function EditVariantDrawer({ variant, onClose, onSaved }) {
     setSaving(true);
     setError('');
     try {
+      // Saved first so a rejected number stops before anything else changes.
+      if (String(form.barcode_value) !== String(variant.barcode_value ?? '')) {
+        await client.put(`/products/variants/${variant.variant_id}/barcode-value`, { barcode_value: form.barcode_value });
+      }
       await client.put(`/products/variants/${variant.variant_id}`, {
         ...form,
         cost_price: Number(form.cost_price) || 0,
@@ -661,6 +666,7 @@ function EditVariantDrawer({ variant, onClose, onSaved }) {
         discount_value: Number(form.discount_value) || 0,
         low_stock_threshold: form.low_stock_threshold ? Number(form.low_stock_threshold) : null,
         barcode: form.barcode || null,
+        barcode_value: undefined,
         image_url: form.image_url || null,
         price_tiers: priceTiers.filter(t => t.min_quantity && t.tier_price).map(t => ({
           min_quantity: Number(t.min_quantity), tier_price: Number(t.tier_price), label: t.label || null,
@@ -682,6 +688,13 @@ function EditVariantDrawer({ variant, onClose, onSaved }) {
         <div className="flex gap-2">
           <input value={form.barcode} onChange={(e) => upd('barcode', e.target.value)} placeholder="Barcode" className={`${ic} min-w-0 flex-1 font-mono`} />
           <button type="button" onClick={() => setScanOpen(true)} className="flex shrink-0 items-center justify-center rounded-xl border border-slate-200 px-2 text-slate-500 transition hover:bg-slate-50 dark:border-slate-700"><ScanIcon /></button>
+        </div>
+        <div className="flex gap-2">
+          <input inputMode="numeric" aria-label="Label barcode number" value={form.barcode_value} onChange={(e) => upd('barcode_value', e.target.value.replace(/\D/g, ''))} placeholder="Label barcode number (digits)" className={`${ic} min-w-0 flex-1 font-mono`} />
+          <button type="button" className={ic} onClick={async () => {
+            try { upd('barcode_value', String((await client.post('/products/variants/barcode-value/next')).data.data)); }
+            catch { setError('Could not generate a number'); }
+          }}>Generate next number</button>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <input type="number" value={form.cost_price} onChange={(e) => upd('cost_price', e.target.value)} placeholder="Cost price" className={`${ic} font-mono`} />
