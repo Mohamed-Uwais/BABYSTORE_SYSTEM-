@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agentRequest, buildLabelJob, packBitmap } from '../src/print/directPrint.js';
+import { agentRequest, buildLabelJob, nameIsCut, packBitmap } from '../src/print/directPrint.js';
 
 const profile = { show: { name: true, variant: true, shop: false } };
 
@@ -23,4 +23,13 @@ test('an unreachable helper is reported, never swallowed', async () => {
   const dead = async () => { throw new TypeError('Failed to fetch'); };
   await assert.rejects(agentRequest({ port: '9310', token: 't' }, '/status', undefined, dead), /not reachable/);
   await assert.rejects(agentRequest({ port: '9310', token: 't' }, '/labels', {}, dead), /Check the printer before printing again/);
+});
+
+test('warns only when a name needs more than two printed lines', () => {
+  const label = { width: 38, marginLeft: 1, marginRight: 1, fontSize: 10, show: { name: true } };
+  const long = 'Extra Long Adjustable Baby Carrier with Padded Shoulder Straps';
+  assert.equal(nameIsCut('Feeding Bottle Premium', label), false);
+  assert.equal(nameIsCut(long, label), true);
+  assert.equal(nameIsCut(long, { ...label, show: { name: false } }), false);
+  assert.equal(nameIsCut('කිරි බෝතලය', label, text => text.length * 10), false);
 });

@@ -26,6 +26,47 @@ export async function agentRequest({ port, token }, path, body, fetcher = fetch)
   return data;
 }
 
+// Same text rules as print-agent/tspl.js, so the page can warn before a name loses its end.
+const TEXT_INSET = 16;
+const FONTS = [[8, 12], [12, 20], [16, 24], [24, 32], [32, 48]];
+const textDots = profile => Math.floor((profile.width - profile.marginLeft - profile.marginRight) * 8) - 2 * TEXT_INSET;
+
+function lineCount(words, fits) {
+  let lines = 0, line = '';
+  for (const word of words) {
+    const joined = line ? `${line} ${word}` : word;
+    if (line && fits(joined)) { line = joined; continue; }
+    lines += 1;
+    line = word;
+    while (line.length > 1 && !fits(line)) {
+      let end = line.length - 1;
+      while (end > 1 && !fits(line.slice(0, end))) end -= 1;
+      line = line.slice(end);
+      lines += 1;
+    }
+  }
+  return lines;
+}
+
+export function nameIsCut(name, profile, measure = measureText) {
+  const text = String(name ?? '').trim();
+  if (!profile.show.name || !text) return false;
+  const size = profile.fontSize * 8 * 25.4 / 96;
+  if (isAscii(text)) {
+    const [width] = [...FONTS].reverse().find(f => f[1] <= size) || FONTS[0];
+    const chars = Math.floor(textDots(profile) / width);
+    return lineCount(text.split(/\s+/), line => line.length <= chars) > 2;
+  }
+  const px = Math.max(16, Math.round(size));
+  return lineCount(text.split(/\s+/), line => measure(line, px) <= textDots(profile)) > 2;
+}
+
+function measureText(text, px) {
+  const context = document.createElement('canvas').getContext('2d');
+  context.font = `bold ${px}px Arial, sans-serif`;
+  return context.measureText(text).width;
+}
+
 const isAscii = text => /^[\x20-\x7e]*$/.test(text);
 
 // TSPL BITMAP: one bit per dot, most significant first; 0 prints black.
@@ -42,7 +83,7 @@ export function packBitmap(rgba, width, height) {
 
 // The browser shapes Sinhala and Tamil correctly, so non-ASCII text is drawn here and sent as a picture.
 export function textBitmap(text, profile, maxLines = 1) {
-  const maxWidth = Math.floor((profile.width - profile.marginLeft - profile.marginRight) * 8);
+  const maxWidth = textDots(profile);
   const size = Math.max(16, Math.round(profile.fontSize * 8 * 25.4 / 96));
   const lineHeight = Math.ceil(size * 1.35);
   const canvas = document.createElement('canvas');

@@ -4,6 +4,7 @@ const HEAD_DOTS = 608; // 76mm
 // Built-in TSPL fonts: [name, width, height] in dots.
 const FONTS = [['1', 8, 12], ['2', 12, 20], ['3', 16, 24], ['4', 24, 32], ['5', 32, 48]];
 const SPACING = 2;
+const TEXT_INSET = 16; // kept clear on each side of text; wider lines were cut off on the XP-365B
 
 const fail = message => { throw Object.assign(Error(message), { status: 400 }); };
 const isAscii = s => /^[\x20-\x7e]*$/.test(s);
@@ -25,7 +26,7 @@ function readProfile(p = {}) {
     marginLeft: number(p.marginLeft, 'marginLeft', 0, 15, 1), marginRight: number(p.marginRight, 'marginRight', 0, 15, 1),
     barcodeHeight: number(p.barcodeHeight, 'barcodeHeight', 3, 40), barDots: number(p.barDots, 'barDots', 1, 4, 2),
     fontSize: number(p.fontSize, 'fontSize', 5, 20, 8),
-    direction: number(p.direction, 'direction', 0, 1, 1), density: number(p.density, 'density', 0, 15, 8), speed: number(p.speed, 'speed', 1, 6, 4),
+    direction: number(p.direction, 'direction', 0, 1, 0), density: number(p.density, 'density', 0, 15, 8), speed: number(p.speed, 'speed', 1, 6, 4),
     directX: number(p.directX, 'directX', -80, 80, 0), directY: number(p.directY, 'directY', -80, 80, 0),
     barcodeType: p.barcodeType === 'CODE39' ? 'CODE39' : 'CODE128',
     show: { name: true, variant: true, price: true, sku: false, shop: false, ...p.show },
@@ -90,7 +91,7 @@ function label(item, s, shopName, columnX) {
       return;
     }
     const [font, w, h] = fontFor(size);
-    for (const line of wrap(string, Math.floor(width / w)).slice(0, lines)) {
+    for (const line of wrap(string, Math.floor((width - 2 * TEXT_INSET) / w)).slice(0, lines)) {
       blocks.push({ height: h, draw: y => [`TEXT ${centre(line.length * w)},${y},"${font}",0,1,1,${quote(line)}`] });
     }
   };

@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import PageWrapper from '../components/PageWrapper';
 import DirectPrintPanel from '../components/DirectPrintPanel';
-import { agentRequest, buildLabelJob, loadDirectSettings } from '../print/directPrint';
+import { agentRequest, buildLabelJob, loadDirectSettings, nameIsCut } from '../print/directPrint';
 import { DEFAULT_LABEL, DEFAULT_RECEIPT } from '../print/defaults';
 import { buildReceiptHTML, receiptWidth } from '../print/receiptDocument';
 import { barcodeFit, buildLabelHTML, labelCode, overflowsHeight, pageSize, tooWideForLabel } from '../print/labelDocument';
@@ -35,7 +35,7 @@ const FIELDS = {
     ['offsetX', 'Nudge right (mm)'], ['offsetY', 'Nudge down (mm)'],
     ['orientation', 'Orientation', [['normal', 'Normal'], ['rotated', 'Rotated 90°']]],
     ['barcodeType', 'Barcode type', [['CODE128', 'Code 128'], ['CODE39', 'Code 39']]],
-    ['barcodeHeight', 'Barcode height (mm)'], ['barDots', 'Bar width (dots)'], ['fontSize', 'Font size (px)'],
+    ['barcodeHeight', 'Barcode height (mm)'], ['barDots', 'Bar width (dots)'], ['fontSize', 'Font size (direct: 5-9 small, 10-11 medium, 12-15 large)'],
     ['density', 'Direct: density (0-15)'], ['speed', 'Direct: speed (1-6)'],
     ['direction', 'Direct: direction', [[0, '0'], [1, '1']]],
     ['directX', 'Direct: X offset (dots)'], ['directY', 'Direct: Y offset (dots)'],
@@ -101,6 +101,7 @@ export default function PrintLabels() {
 
   const selected = variants.map(v => ({ ...v, quantity: Number(quantities[v.variant_id]) || 0 })).filter(v => v.quantity > 0);
   const tooWide = isLabel && usable ? tooWideForLabel(selected, s) : [];
+  const cutNames = isLabel && usable && direct.method === 'direct' ? selected.filter(v => nameIsCut(v.name, s)) : [];
   const total = selected.reduce((n, v) => n + v.quantity, 0) * copies;
 
   function browserPrint(list) {
@@ -217,6 +218,7 @@ export default function PrintLabels() {
             </label>)}
           </div>
           {tooWide.length > 0 && <p role="alert" className="text-sm font-medium text-red-600">Barcode too wide for this label: {tooWide.map(v => v.sku).join(', ')}. Give these a barcode number in Inventory or use a wider label.</p>}
+          {cutNames.length > 0 && <p role="alert" className="text-sm font-medium text-amber-600">Name too long, its end will not print: {cutNames.map(v => v.sku).join(', ')}. Shorten the name or lower the font size.</p>}
           <div className="flex items-center gap-3 text-sm">
             <label>Copies <input type="number" min="1" max="50" className={`${input} !w-20`} value={copies} onChange={e => setCopies(Math.min(50, Math.max(1, Math.trunc(Number(e.target.value)) || 1)))} /></label>
             <button type="button" className={action} disabled={!usable || sending || !total || total > 1000 || tooWide.length > 0} onClick={printLabels}>{sending ? 'Sending…' : `Print ${total} labels`}</button>
