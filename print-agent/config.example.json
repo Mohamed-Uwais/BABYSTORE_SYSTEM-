@@ -1,0 +1,6 @@
+{
+  "port": 9310,
+  "allowedOrigin": "https://pos.example.com",
+  "token": "",
+  "printerName": ""
+}

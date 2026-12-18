@@ -14,6 +14,7 @@ const RULES = {
     marginTop: margin, marginBottom: margin, marginLeft: margin, marginRight: margin,
     offsetX: [-10, 10], offsetY: [-10, 10], orientation: ['normal', 'rotated'],
     barcodeType: ['CODE128', 'CODE39'], barcodeHeight: [3, 40], barDots: [1, 4], fontSize: [5, 20],
+    density: [0, 15], speed: [1, 6], direction: [0, 1], directX: [-80, 80], directY: [-80, 80],
     show: flags(['sku', 'name', 'variant', 'price', 'shop']),
   },
 };

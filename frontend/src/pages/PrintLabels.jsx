@@ -3,6 +3,8 @@ import client from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import PageWrapper from '../components/PageWrapper';
+import DirectPrintPanel from '../components/DirectPrintPanel';
+import { agentRequest, buildLabelJob, loadDirectSettings } from '../print/directPrint';
 import { DEFAULT_LABEL, DEFAULT_RECEIPT } from '../print/defaults';
 import { buildReceiptHTML, receiptWidth } from '../print/receiptDocument';
 import { barcodeFit, buildLabelHTML, labelCode, overflowsHeight, pageSize, tooWideForLabel } from '../print/labelDocument';
@@ -34,6 +36,9 @@ const FIELDS = {
     ['orientation', 'Orientation', [['normal', 'Normal'], ['rotated', 'Rotated 90°']]],
     ['barcodeType', 'Barcode type', [['CODE128', 'Code 128'], ['CODE39', 'Code 39']]],
     ['barcodeHeight', 'Barcode height (mm)'], ['barDots', 'Bar width (dots)'], ['fontSize', 'Font size (px)'],
+    ['density', 'Direct: density (0-15)'], ['speed', 'Direct: speed (1-6)'],
+    ['direction', 'Direct: direction', [[0, '0'], [1, '1']]],
+    ['directX', 'Direct: X offset (dots)'], ['directY', 'Direct: Y offset (dots)'],
   ],
 };
 
@@ -42,6 +47,8 @@ const write = (object, path, value) => {
   const [head, ...rest] = path.split('.');
   return { ...object, [head]: rest.length ? write(object[head], rest.join('.'), value) : value };
 };
+// Profiles saved before a setting existed get its default.
+const complete = p => p && (p.type === 'label' ? { ...p, settings: { ...DEFAULT_LABEL, ...p.settings } } : p);
 const words = key => key.replace(/([A-Z])/g, ' $1').toLowerCase();
 
 export default function PrintLabels() {
@@ -57,14 +64,18 @@ export default function PrintLabels() {
   const [copies, setCopies] = useState(1);
   const [loadError, setLoadError] = useState('');
   const [tooTall, setTooTall] = useState(false);
+  const [direct, setDirect] = useState(loadDirectSettings);
+  const [directError, setDirectError] = useState(null);
+  const [sending, setSending] = useState(false);
 
   const load = useCallback(async selectId => {
     try {
       const [p, s, v] = await Promise.all([client.get('/print-profiles'), client.get('/settings'), client.get('/settings/label-variants')]);
-      setProfiles(p.data.data);
+      const all = p.data.data.map(complete);
+      setProfiles(all);
       setStore(s.data.data);
       setVariants(v.data.data);
-      setDraft(p.data.data.find(x => x.id === selectId) || p.data.data[0] || null);
+      setDraft(all.find(x => x.id === selectId) || all[0] || null);
     } catch (e) {
       setLoadError(e.response?.data?.message || 'Could not load print profiles. Has 018_print_labels.sql been applied?');
     }
@@ -92,14 +103,28 @@ export default function PrintLabels() {
   const tooWide = isLabel && usable ? tooWideForLabel(selected, s) : [];
   const total = selected.reduce((n, v) => n + v.quantity, 0) * copies;
 
-  function printLabels() {
-    const one = selected.flatMap(v => Array(v.quantity).fill(v));
-    const items = Array.from({ length: copies }, () => one).flat();
+  function browserPrint(list) {
+    const items = list.flatMap(v => Array(v.copies).fill(v));
     printDocument(buildLabelHTML(items, s, store?.store_name), {
       widthMm: size.width, heightMm: size.height,
       check: doc => overflowsHeight(doc) && 'Some labels are taller than the label size. Lower the barcode height or font size, or hide a field.',
     }).catch(e => toast.error(e.message));
   }
+
+  // A failure stays on screen with a browser-print fallback; nothing is retried automatically.
+  async function sendDirect(path, body, done, fallback) {
+    setSending(true);
+    setDirectError(null);
+    try {
+      await agentRequest(direct, path, body());
+      toast.success(done);
+    } catch (e) { setDirectError({ message: e.message, fallback }); }
+    finally { setSending(false); }
+  }
+  const printDirect = list => sendDirect('/labels', () => buildLabelJob(list, s, store?.store_name), 'Sent to the label printer', () => browserPrint(list));
+
+  const chosen = () => selected.map(v => ({ ...v, copies: v.quantity * copies }));
+  const printLabels = () => (direct.method === 'direct' ? printDirect : browserPrint)(chosen());
 
   return (
     <PageWrapper className="h-full overflow-y-auto bg-slate-50 dark:bg-slate-950">
@@ -172,6 +197,16 @@ export default function PrintLabels() {
           </section>}
         </div>
 
+        {isLabel && <section className={card}>
+          <DirectPrintPanel settings={direct} onChange={next => { setDirect(next); setDirectError(null); }} disabled={!usable || sending}
+            onTest={() => printDirect([{ ...SAMPLE_LABEL_ITEM, copies: 1 }])}
+            onCalibrate={() => window.confirm('Calibrating feeds a few blank labels. Continue?') && sendDirect('/calibrate', () => ({ profile: s }), 'Calibration sent')} />
+          {directError && <div role="alert" className="mt-2 rounded-lg bg-red-50 p-2 text-sm font-medium text-red-700">
+            {directError.message}
+            {directError.fallback && <button type="button" className={`${action} ml-2`} onClick={() => { setDirectError(null); directError.fallback(); }}>Print with browser instead</button>}
+          </div>}
+        </section>}
+
         {isLabel && <section className={`${card} space-y-2`}>
           <h2 className="text-sm font-semibold">Print product labels with “{draft.name}”</h2>
           <input className={input} placeholder="Search by name or SKU" value={search} onChange={e => setSearch(e.target.value)} />
@@ -184,7 +219,7 @@ export default function PrintLabels() {
           {tooWide.length > 0 && <p role="alert" className="text-sm font-medium text-red-600">Barcode too wide for this label: {tooWide.map(v => v.sku).join(', ')}. Give these a barcode number in Inventory or use a wider label.</p>}
           <div className="flex items-center gap-3 text-sm">
             <label>Copies <input type="number" min="1" max="50" className={`${input} !w-20`} value={copies} onChange={e => setCopies(Math.min(50, Math.max(1, Math.trunc(Number(e.target.value)) || 1)))} /></label>
-            <button type="button" className={action} disabled={!usable || !total || total > 1000 || tooWide.length > 0} onClick={printLabels}>Print {total} labels</button>
+            <button type="button" className={action} disabled={!usable || sending || !total || total > 1000 || tooWide.length > 0} onClick={printLabels}>{sending ? 'Sending…' : `Print ${total} labels`}</button>
           </div>
         </section>}
 
